@@ -6,9 +6,11 @@ Sequenza: l'automa IA (foto) con zoom cinematico, flash, poi il logo oro
 particelle dorate e musica epica di ingresso sintetizzata qui, senza campioni
 esterni (nessun brano da licenziare).
 
-Il video viene scritto in promo/topbetpro_intro.mp4 (1920x1080, 30 fps, 12 s).
-I frame vengono passati a ffmpeg come flusso raw per non riempire il disco,
-l'audio viene generato con numpy e unito allo stesso file.
+Il montaggio produce un master 1080p in promo/master_1080p.mp4 (fuori dal
+repository) e la versione servita dal sito in static/intro.mp4 (1280x720, 12 s,
+30 fps), più leggera da scaricare. I frame vengono passati a ffmpeg come flusso
+raw per non riempire il disco, l'audio viene generato con numpy e unito allo
+stesso file.
 
 Uso:
     .venv\\Scripts\\python.exe promo\\build_video.py
@@ -26,9 +28,16 @@ import imageio_ffmpeg
 
 BASE = Path(__file__).resolve().parent
 FOTO = BASE / "automa.jpg"
-# Il video vive in static/: l'app lo carica come schermata di apertura
+# Il master resta fuori dal repository (1080p, alta qualità); la versione che
+# il sito serve è 720p, più leggera da scaricare e da tenere in git.
+VIDEO_MASTER = BASE / "master_1080p.mp4"
 VIDEO = BASE.parent / "static" / "intro.mp4"
 AUDIO = BASE / "colonna_sonora.wav"
+
+# Risoluzione e qualità della versione web
+LARG_WEB, ALT_WEB = 1280, 720
+CRF_WEB = 23
+AUDIO_WEB = "128k"
 
 LARG, ALT, FPS = 1920, 1080, 30
 DURATA = 12.0
@@ -614,7 +623,7 @@ def main() -> None:
         "-b:a", "192k",
         "-shortest",
         "-movflags", "+faststart",
-        str(VIDEO),
+        str(VIDEO_MASTER),
     ]
 
     print(f"Rendering di {FRAME_TOTALI} frame ({LARG}x{ALT}, {FPS} fps, {DURATA:.0f} s)...")
@@ -637,7 +646,44 @@ def main() -> None:
         print(uscita[-3000:])
         raise SystemExit(f"ffmpeg è uscito con codice {codice}")
 
-    print(f"Video pronto: {VIDEO} ({VIDEO.stat().st_size / 1024 / 1024:.1f} MB)")
+    print(f"Master pronto: {VIDEO_MASTER} ({VIDEO_MASTER.stat().st_size / 1024 / 1024:.1f} MB)")
+    comprimi_per_web(ffmpeg)
+
+
+def comprimi_per_web(ffmpeg: str) -> None:
+    """
+    Ricava dal master la versione 720p servita dal sito.
+
+    Il ridimensionamento usa Lanczos (testo e bordi del logo restano netti), il
+    bitrate scende con CRF 23 e l'audio passa a 128 kbit/s: la musica è la stessa,
+    ma il file scende sotto i 2 MB. faststart sposta l'indice all'inizio, così il
+    video parte mentre si scarica.
+    """
+    print(f"Compressione per il web ({LARG_WEB}x{ALT_WEB})...")
+    VIDEO.parent.mkdir(parents=True, exist_ok=True)
+    comando = [
+        ffmpeg,
+        "-y",
+        "-i", str(VIDEO_MASTER),
+        "-vf", f"scale={LARG_WEB}:{ALT_WEB}:flags=lanczos",
+        "-c:v", "libx264",
+        "-preset", "slow",
+        "-crf", str(CRF_WEB),
+        "-profile:v", "high",
+        "-pix_fmt", "yuv420p",
+        "-c:a", "aac",
+        "-b:a", AUDIO_WEB,
+        "-movflags", "+faststart",
+        str(VIDEO),
+    ]
+    esito = subprocess.run(comando, capture_output=True, text=True)
+    if esito.returncode != 0:
+        print(esito.stderr[-2000:])
+        raise SystemExit(f"ffmpeg è uscito con codice {esito.returncode}")
+
+    master = VIDEO_MASTER.stat().st_size / 1024 / 1024
+    web = VIDEO.stat().st_size / 1024 / 1024
+    print(f"Video pronto: {VIDEO} ({web:.1f} MB, da un master di {master:.1f} MB)")
 
 
 if __name__ == "__main__":

@@ -9,8 +9,10 @@ dist/
 output/
 logs/
 
-# Traccia audio rigenerata da promo/build_video.py: il video finale è in static/
+# File rigenerati da promo/build_video.py: nel repository resta solo la
+# versione web (static/intro.mp4), non il master 1080p né il wav
 promo/colonna_sonora.wav
+promo/master_1080p.mp4
 
 # Stringa di connessione al database: contiene la password
 .neon_url

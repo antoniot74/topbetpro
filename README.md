@@ -51,7 +51,9 @@ Note sul video:
   prima con l'audio e, se viene bloccato, parte muta mostrando il pulsante "Attiva audio";
 - a fine video si passa da soli a **Update Date**, oppure subito con "Salta video";
 - si rigenera con `promo/build_video.py`: foto, logo oro, particelle e musica sono
-  generati dallo script, poi il montaggio finisce in `static/intro.mp4`.
+  generati dallo script, poi il montaggio finisce in `static/intro.mp4`;
+- la versione servita è **1280×720** (circa 1,3 MB, video ~760 kbit/s e audio 128 kbit/s):
+  il master 1080p resta in `promo/master_1080p.mp4`, fuori dal repository.
 
 La landing non espone dati né azioni: `/api/run` e `/download` restano protetti dalla
 password condivisa.
