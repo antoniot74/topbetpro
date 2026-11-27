@@ -33,6 +33,19 @@ Cartelle tecniche da non modificare a mano: `.venv/` (ambiente Python), `build/`
 .venv/Scripts/python.exe modulo1new.py
 ```
 
+## Schermata di apertura e menu "Update Date"
+
+Aprendo l'app parte il video promo a tutto schermo (`static/intro.mp4`, caricato da
+`/static/intro.mp4`), poi compare la pagina di estrazione. La pagina vive dietro la voce
+di menu **Update Date** accanto al marchio nella barra in alto: la si può riaprire da lì
+in qualsiasi momento.
+
+- Il browser concede l'autoplay solo senza audio: l'app prova prima con l'audio e, se
+  viene bloccato, fa partire il video muto mostrando il pulsante "Attiva audio".
+- Il pulsante "Entra" (o la fine del video) chiude la schermata di apertura.
+- Il video si rigenera con `promo/build_video.py`: foto, logo oro, particelle e musica
+  sono generati dallo script, poi il montaggio finisce in `static/intro.mp4`.
+
 ## File prodotti
 
 I nomi contengono l'intervallo di date dell'estrazione, così due run diverse non si
