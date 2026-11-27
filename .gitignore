@@ -1,0 +1,15 @@
+# Ambiente e artefatti locali: non servono al server e pesano nel repository
+.venv/
+__pycache__/
+*.py[cod]
+build/
+dist/
+
+# Dati prodotti dalle estrazioni e log del server locale
+output/
+logs/
+
+# Stringa di connessione al database: contiene la password
+.neon_url
+.neon_url.*
+*.env

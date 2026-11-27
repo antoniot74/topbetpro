@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TOP BET PRO</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f8f9fa; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .navbar { background: linear-gradient(135deg, #1e3c72, #2a5298); }
+        .card { border: none; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border-radius: 10px; }
+        .table-hover tbody tr:hover { background-color: rgba(42, 82, 152, 0.05); }
+        .badge-form {
+            display: inline-block;
+            width: 21px;
+            height: 21px;
+            line-height: 21px;
+            text-align: center;
+            border-radius: 4px;
+            font-weight: 700;
+            font-size: 11px;
+            margin: 0 1.5px;
+            color: #fff;
+        }
+        .badge-v { background-color: #16a34a; }
+        .badge-p { background-color: #eab308; color: #111; }
+        .badge-s { background-color: #dc2626; }
+        .badge-empty { background-color: #e9ecef; color: #6c757d; }
+
+        /* Tooltip dei badge V/P/S: risultato, squadre e data dell'incontro */
+        .badge-tooltip {
+            position: fixed;
+            z-index: 1080;
+            display: none;
+            max-width: 340px;
+            /* Larghezza indipendente dalla posizione: misurandola prima di
+               posizionarlo il tooltip non cambia più misura e resta sopra il badge */
+            width: max-content;
+            padding: 8px 12px;
+            border-radius: 6px;
+            background-color: #111827;
+            color: #fff;
+            font-size: 12.5px;
+            line-height: 1.35;
+            white-space: pre-line;
+            pointer-events: none;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+        }
+        /* Freccia del tooltip: punta verso il badge sotto */
+        .badge-tooltip::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            bottom: -6px;
+            margin-left: -6px;
+            border: 6px solid transparent;
+            border-top-color: #111827;
+            border-bottom: 0;
+        }
+        /* Quando non c'è spazio sopra il badge il tooltip scende: freccia in alto */
+        .badge-tooltip.sotto::after {
+            bottom: auto;
+            top: -6px;
+            border-top: 0;
+            border-bottom: 6px solid #111827;
+        }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar navbar-dark shadow-sm py-3 mb-4">
+        <div class="container-fluid px-4">
+            <span class="navbar-brand mb-0 h1 fs-4"><i class="fas fa-futbol me-2"></i>TOP-BETTING PRO MANAGER</span>
+            <span class="text-white-50">Version 2026-2027</span>
+        </div>
+    </nav>
+
+    <div class="container-fluid px-4">
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card p-4">
+                    <h5 class="card-title mb-3 text-secondary"><i class="fas fa-sliders-h me-2"></i>Parametri di Estrazione</h5>
+                    <form id="extractForm" class="row g-3 align-items-end">
+                        
+                        <div class="col-md-3">
+                            <label for="timezone" class="form-label fw-bold">Timezone</label>
+                            <select id="timezone" class="form-select">
+                                <option value="1" selected>GMT +1</option>
+                                <option value="2">GMT +2</option>
+                                <option value="0">GMT 0</option>
+                                <option value="-1">GMT -1</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="datezone" class="form-label fw-bold">Data Iniziale (Giorno X)</label>
+                            <select id="datezone" class="form-select">
+                                <option value="-3" id="opt-3">Tra -3 giorni (-3)</option>
+                                <option value="-2" id="opt-2">Tra -2 giorni (-2)</option>
+                                <option value="-1" id="opt-1">Ieri (-1)</option>
+                                <option value="0" selected id="opt0">Oggi (0)</option>
+                                <option value="1" id="opt1">Domani (+1)</option>
+                                <option value="2" id="opt2">Tra 2 giorni (+2)</option>
+                                <option value="3" id="opt3">Tra 3 giorni (+3)</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-5 d-flex gap-2 flex-wrap">
+                            <button type="button" id="btnSingle" class="btn btn-primary flex-grow-1 py-2" onclick="avviaEstrazione(false)">
+                                <i class="fas fa-calendar-day me-2"></i>Giorno Singolo
+                            </button>
+                            <button type="button" id="btnRange" class="btn btn-warning text-dark flex-grow-1 py-2 fw-bold" onclick="avviaEstrazione(true)">
+                                <i class="fas fa-calendar-week me-2"></i>Loading 4Day
+                            </button>
+                            <a id="btnDownload" href="/download" class="btn btn-success py-2 d-none" target="_blank">
+                                <i class="fas fa-file-excel me-2"></i>Scarica .xlsx
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Competizioni viste nel feed ma escluse da ALLOWED_LEAGUES: se un
+             campionato ha cambiato nome, compare qui e si può aggiornare la whitelist -->
+        <div id="whitelistAlert" class="alert alert-warning d-none" role="alert">
+            <strong><i class="fas fa-triangle-exclamation me-2"></i>Campionati esclusi dalla whitelist</strong>
+            <div class="small mt-1">
+                Presenti nel feed ma non in <code>ALLOWED_LEAGUES</code> (app.py).
+                Se una competizione ha cambiato nome, va aggiunto il nome nuovo.
+            </div>
+            <ul id="whitelistList" class="small mt-2 mb-0" style="max-height: 220px; overflow-y: auto;"></ul>
+        </div>
+
+        <div class="row">
+            <div class="col-12">
+                <div class="card p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-3">
+                        <h5 class="card-title m-0 text-secondary"><i class="fas fa-list-alt me-2"></i>Risultati Partite</h5>
+                        
+                        <!-- Filtri avanzati per Country, League e Status -->
+                        <div class="d-flex gap-2 flex-wrap">
+                            <div class="input-group" style="width: 170px;">
+                                <span class="input-group-text bg-light"><i class="fas fa-globe"></i></span>
+                                <input type="text" id="filterCountry" class="form-control" placeholder="Nazione..." onkeyup="filtraPartite()">
+                            </div>
+                            <div class="input-group" style="width: 190px;">
+                                <span class="input-group-text bg-light"><i class="fas fa-trophy"></i></span>
+                                <input type="text" id="filterLeague" class="form-control" placeholder="Campionato..." onkeyup="filtraPartite()">
+                            </div>
+                            <div class="input-group" style="width: 170px;">
+                                <span class="input-group-text bg-light"><i class="fas fa-info-circle"></i></span>
+                                <input type="text" id="filterStatus" class="form-control" placeholder="Status..." onkeyup="filtraPartite()">
+                            </div>
+                        </div>
+
+                        <span id="badgeCount" class="badge bg-secondary fs-6">0 partite trovate</span>
+                    </div>
+
+                    <div id="loader" class="text-center py-5 d-none">
+                        <div class="spinner-border text-primary" role="status"></div>
+                        <p id="loaderText" class="text-muted mt-2">Scaricamento e ordinamento in corso...</p>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Country</th>
+                                    <th>League</th>
+                                    <th>Data</th>
+                                    <th>Ora</th>
+                                    <th>Home</th>
+                                    <th>Away</th>
+                                    <!-- Cronologia: ultimi N incontri totali (casa + trasferta), N da flashscore_core -->
+                                    <th class="text-center">Ult. {{ ultimi_incontri }} Casa</th>
+                                    <th class="text-center">Ult. {{ ultimi_incontri }} Trasf.</th>
+                                    <th class="text-center">HT</th>
+                                    <th class="text-center">FT</th>
+                                    <th class="text-center">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="resultsTableBody">
+                                <tr>
+                                    <td colspan="11" class="text-center text-muted py-4">Seleziona i parametri e avvia la ricerca.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="badgeTooltip" class="badge-tooltip" role="tooltip"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Colore del badge per esito; quelli non previsti restano grigi
+        const CLASSE_BADGE = { V: 'badge-v', P: 'badge-p', S: 'badge-s' };
+
+        // Trasforma la sequenza "V-P-S-..." in badge colorati. Ogni badge porta in
+        // data-tip il testo del tooltip (risultato, squadre, data), preso dai
+        // dettagli che hanno lo stesso ordine della sequenza.
+        function formattaCicloBadge(sequenza, dettagli) {
+            const esiti = String(sequenza || '-')
+                .split('-')
+                .map(e => e.trim().toUpperCase())
+                .filter(Boolean);
+            if (esiti.length === 0) return '<span class="text-muted">-</span>';
+            const dettagliPartita = dettagli || [];
+
+            return esiti.map((esito, i) => {
+                const dettaglio = dettagliPartita[i];
+                const testo = dettaglio
+                    ? `${dettaglio.Risultato} (${dettaglio.Casa} - ${dettaglio.Trasferta})\n${dettaglio.Data}`
+                    : '';
+                const attr = testo ? ` data-tip="${escapeAttr(testo)}"` : '';
+                const classe = CLASSE_BADGE[esito] || 'badge-empty';
+                return `<span class="badge-form ${classe}"${attr}>${escapeHtml(esito)}</span>`;
+            }).join('');
+        }
+
+        // Nome squadra con la posizione in classifica fra parentesi quadre,
+        // come nelle colonne HOME/AWAY di Excel e nell'HTML dello script
+        function nomeConPosizione(nome, posizione) {
+            return posizione ? `${nome} [${posizione}]` : nome;
+        }
+
+        // Converte un testo in HTML sicuro: i nomi dei campionati arrivano dal feed
+        // esterno. Il div di appoggio è uno solo, riusato a ogni chiamata.
+        const escapeDiv = document.createElement('div');
+        function escapeHtml(testo) {
+            escapeDiv.textContent = (testo === undefined || testo === null) ? '' : String(testo);
+            return escapeDiv.innerHTML;
+        }
+
+        // Come escapeHtml, ma adatto a un valore di attributo (gestisce anche le virgolette)
+        function escapeAttr(testo) {
+            return escapeHtml(testo).replace(/"/g, '&quot;');
+        }
+
+        // Mostra le competizioni scartate dal filtro whitelist, con quante partite
+        // sono state escluse: serve ad accorgersi di un campionato rinominato
+        function mostraCampionatiScartati(scartati) {
+            const alertBox = document.getElementById('whitelistAlert');
+            const lista = document.getElementById('whitelistList');
+
+            if (!scartati || scartati.length === 0) {
+                alertBox.classList.add('d-none');
+                lista.innerHTML = '';
+                return;
+            }
+
+            lista.innerHTML = scartati.map(s =>
+                `<li>${escapeHtml(s.Country)} &mdash; ${escapeHtml(s.League)} ` +
+                `<span class="text-muted">(${s.count} partite)</span></li>`
+            ).join('');
+            alertBox.classList.remove('d-none');
+        }
+
+        async function avviaEstrazione(isRange) {
+            const timezone = document.getElementById('timezone').value;
+            const startDayzone = parseInt(document.getElementById('datezone').value);
+            const endDayzone = isRange ? startDayzone + 3 : startDayzone;
+
+            const loader = document.getElementById('loader');
+            const loaderText = document.getElementById('loaderText');
+            const tableBody = document.getElementById('resultsTableBody');
+            const badgeCount = document.getElementById('badgeCount');
+            const btnDownload = document.getElementById('btnDownload');
+            const btnSingle = document.getElementById('btnSingle');
+            const btnRange = document.getElementById('btnRange');
+
+            loader.classList.remove('d-none');
+            loaderText.innerText = isRange 
+                ? `Scaricamento partite e sequenze Casa/Trasferta per i 4 giorni (da ${getDataOffset(startDayzone)} a ${getDataOffset(endDayzone)})...`
+                : 'Scaricamento partite e sequenze Casa/Trasferta in corso...';
+
+            tableBody.innerHTML = '';
+            badgeCount.innerText = 'Elaborazione...';
+            btnDownload.classList.add('d-none');
+            btnSingle.disabled = true;
+            btnRange.disabled = true;
+
+            try {
+                const response = await fetch('/api/run', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        start_dayzone: startDayzone, 
+                        end_dayzone: endDayzone, 
+                        timezone_offset: parseInt(timezone) 
+                    })
+                });
+
+                const data = await response.json();
+                loader.classList.add('d-none');
+                btnSingle.disabled = false;
+                btnRange.disabled = false;
+
+                // 409: sul server è già in corso un'altra estrazione
+                if (response.status === 409) {
+                    badgeCount.innerText = 'Estrazione in corso';
+                    tableBody.innerHTML = `<tr><td colspan="11" class="text-center py-4 text-warning-emphasis"><i class="fas fa-hourglass-half me-2"></i>${escapeHtml(data.error || 'Estrazione già in corso.')}</td></tr>`;
+                    return;
+                }
+
+                if (data.success) {
+                    mostraCampionatiScartati(data.scartati);
+                    // Mostra nel tooltip il nome reale del file (contiene l'intervallo di date)
+                    if (data.file) btnDownload.title = 'Scarica ' + data.file;
+                    badgeCount.innerText = `${data.count} partite trovate`;
+                    if (data.count > 0) {
+                        btnDownload.classList.remove('d-none');
+                        let html = '';
+                        // Una riga per partita: le due celle 'Ult. 6' mostrano gli esiti
+                        // della squadra di casa e di quella ospite
+                        data.matches.forEach(m => {
+                            html += `<tr>
+                                <td><strong>${m.Country}</strong></td>
+                                <td>${m.League}</td>
+                                <td>${m.Date}</td>
+                                <td><span class="badge bg-light text-dark border">${m.Ora}</span></td>
+                                <td>${nomeConPosizione(m.Home, m.PosHome)}</td>
+                                <td>${nomeConPosizione(m.Away, m.PosAway)}</td>
+                                <td class="text-center text-nowrap">${formattaCicloBadge(m.Ciclo6_Home, m.Dettagli6_Home)}</td>
+                                <td class="text-center text-nowrap">${formattaCicloBadge(m.Ciclo6_Away, m.Dettagli6_Away)}</td>
+                                <td class="text-center">${m.ScoreHT || '-'}</td>
+                                <td class="text-center fw-bold text-primary">${m.ScoreFT || '-'}</td>
+                                <td class="text-center"><span class="badge bg-secondary">${m.Status || 'Programmata'}</span></td>
+                            </tr>`;
+                        });
+                        tableBody.innerHTML = html;
+                        filtraPartite();
+                    } else {
+                        tableBody.innerHTML = `<tr><td colspan="11" class="text-center text-muted py-4">Nessuna partita trovata per i parametri selezionati.</td></tr>`;
+                    }
+                } else {
+                    // Errore lato server (es. Excel aperto): mostralo invece di restare muti
+                    badgeCount.innerText = '0 partite trovate';
+                    tableBody.innerHTML = `<tr><td colspan="11" class="text-center text-danger py-4">${escapeHtml(data.error || 'Errore durante l\'estrazione.')}</td></tr>`;
+                }
+            } catch (err) {
+                loader.classList.add('d-none');
+                btnSingle.disabled = false;
+                btnRange.disabled = false;
+                badgeCount.innerText = `0 partite trovate`;
+                tableBody.innerHTML = `<tr><td colspan="11" class="text-center text-danger py-4">Errore: ${err.message}</td></tr>`;
+            }
+        }
+
+        // Funzione per filtrare la tabella in tempo reale per Country, League e Status
+        function filtraPartite() {
+            const inputCountry = document.getElementById('filterCountry').value.toLowerCase();
+            const inputLeague = document.getElementById('filterLeague').value.toLowerCase();
+            const inputStatus = document.getElementById('filterStatus').value.toLowerCase();
+            const rows = document.querySelectorAll('#resultsTableBody tr');
+
+            rows.forEach(row => {
+                // Salta la riga del messaggio "Nessuna partita trovata" se presente
+                if (row.cells.length < 11) return;
+
+                const countryText = row.cells[0].textContent.toLowerCase();
+                const leagueText = row.cells[1].textContent.toLowerCase();
+                const statusText = row.cells[10].textContent.toLowerCase(); // La colonna Status è l'undicesima (indice 10)
+
+                // Verifica se la riga rispetta tutti i filtri compilati
+                const matchCountry = countryText.includes(inputCountry);
+                const matchLeague = leagueText.includes(inputLeague);
+                const matchStatus = statusText.includes(inputStatus);
+
+                if (matchCountry && matchLeague && matchStatus) {
+                    row.style.display = "";
+                } else {
+                    row.style.display = "none";
+                }
+            });
+        }
+
+        // Tooltip dei badge V/P/S: riquadro fisso nel body (dentro la tabella, che
+        // ha overflow orizzontale, verrebbe tagliato), centrato sopra il badge.
+        const tooltipBadge = document.getElementById('badgeTooltip');
+
+        function mostraTooltipBadge(badge) {
+            tooltipBadge.textContent = badge.dataset.tip;
+            tooltipBadge.style.display = 'block';
+
+            // Misure prese dopo averlo reso visibile, per centrarlo sul badge
+            const rect = badge.getBoundingClientRect();
+            const box = tooltipBadge.getBoundingClientRect();
+            let top = rect.top - box.height - 10;
+            const sotto = top < 8; // poco spazio sopra: scende sotto il badge
+            if (sotto) top = rect.bottom + 10;
+            tooltipBadge.classList.toggle('sotto', sotto);
+            tooltipBadge.style.top = `${top}px`;
+            tooltipBadge.style.left = `${Math.min(
+                Math.max(8, rect.left + rect.width / 2 - box.width / 2),
+                window.innerWidth - box.width - 8
+            )}px`;
+        }
+
+        function nascondiTooltipBadge() {
+            tooltipBadge.style.display = 'none';
+        }
+
+        const tabellaRisultati = document.getElementById('resultsTableBody');
+        tabellaRisultati.addEventListener('pointerover', (e) => {
+            const badge = e.target.closest('[data-tip]');
+            if (badge) mostraTooltipBadge(badge);
+        });
+        tabellaRisultati.addEventListener('pointerout', (e) => {
+            if (e.target.closest('[data-tip]')) nascondiTooltipBadge();
+        });
+        // Se la tabella scorre, un tooltip a posizione fissa resterebbe indietro
+        window.addEventListener('scroll', nascondiTooltipBadge, true);
+
+        function getDataOffset(offsetGiorni) {
+            const data = new Date();
+            data.setDate(data.getDate() + offsetGiorni);
+            return data.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        }
+
+        document.getElementById('opt-3').innerText = getDataOffset(-3);
+        document.getElementById('opt-2').innerText = getDataOffset(-2);
+        document.getElementById('opt-1').innerText = `Ieri`;
+        document.getElementById('opt0').innerText  = `Oggi`;
+        document.getElementById('opt1').innerText  = `Domani`;
+        document.getElementById('opt2').innerText  = getDataOffset(2);
+        document.getElementById('opt3').innerText  = getDataOffset(3);
+    </script>
+</body>
+</html>

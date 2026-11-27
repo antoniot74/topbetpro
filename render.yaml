@@ -1,0 +1,23 @@
+# Deploy su Render (piano free): https://render.com/docs/free
+#
+# Un solo worker: ESTRAZIONE_LOCK in app.py è un threading.Lock di processo, con
+# due worker due estrazioni potrebbero partire insieme. I thread servono solo a
+# non bloccare la pagina mentre l'estrazione lavora.
+#
+# --timeout alto perché il primo avvio del giorno ricostruisce l'archivio (una
+# richiesta per partita) e può durare minuti: con il default di 30 s gunicorn
+# ucciderebbe il worker e il browser riceverebbe un 502.
+services:
+  - type: web
+    name: topbetpro
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 900
+    autoDeploy: true
+    envVars:
+      # Impostata a mano nel dashboard (Environment → Add Environment Variable):
+      # la stringa Neon contiene la password e non va nel repository.
+      - key: DATABASE_URL
+        sync: false
