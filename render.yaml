@@ -21,3 +21,8 @@ services:
       # la stringa Neon contiene la password e non va nel repository.
       - key: DATABASE_URL
         sync: false
+      # Password condivisa per /api/run e /download (vedi "Accesso protetto"
+      # nel README). Dichiararla qui, con sync: false, evita che un sync del
+      # blueprint la rimuova: Render la chiede nel dashboard.
+      - key: APP_PASSWORD
+        sync: false
