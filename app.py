@@ -14,6 +14,7 @@ from flashscore_core import (
     TEMA_APP,
     ULTIMI_INCONTRI,
     aggiungi_posizioni,
+    aggiungi_quote,
     azzera_cache_storico,
     azzera_statistiche,
     carica_archivio,
@@ -251,6 +252,10 @@ def get_matches_range(
     # La classifica cambia con i risultati: la rileggo a ogni richiamo invece di
     # riusare le posizioni salvate nell'archivio
     partite = aggiungi_posizioni(partite, sourcer_id)
+
+    # Le quote (apertura e attuali) cambiano di continuo: si richiedono a ogni
+    # estrazione, non si leggono dall'archivio
+    partite = aggiungi_quote(partite)
 
     # L'archivio resta allineato all'ultimo aggiornamento, non solo alle 6:00
     scrivi_archivio(percorso, partite, creato, timezone_offset, sourcer_id)

@@ -44,6 +44,25 @@ sovrascrivono:
 
 Il pulsante "Scarica .xlsx" dell'app serve sempre l'ultimo file presente in `output/`.
 
+## Quote 1X2: apertura e attuali
+
+Accanto alle squadre ci sono sei colonne: `QUOTA 1`, `QUOTA X`, `QUOTA 2` (quote
+attuali) e `APERTURA 1`, `APERTURA X`, `APERTURA 2` (quote di apertura). Le stesse
+colonne compaiono nella tabella dell'app (Q. 1 / Q. X / Q. 2 e Ap. 1 / Ap. X / Ap. 2)
+e nella pagina HTML dello script.
+
+- Le quote non stanno nel feed delle partite: arrivano da una query GraphQL del
+  servizio quote di Flashscore, una richiesta per partita (`quote_1x2` in
+  `flashscore_core.py`).
+- Di ogni partita si usa un solo bookmaker, per non mescolare aperture e quote attuali
+  di operatori diversi: bet365 quando è disponibile, altrimenti il primo bookmaker
+  pubblicato per l'Italia (`QUOTE_GEO = "IT"`).
+- Cambiando `QUOTE_GEO` rispondono i bookmaker di un altro paese.
+- Cambiano di continuo, quindi vengono richieste a **ogni** estrazione e non lette
+  dall'archivio; costano una richiesta per partita, in parallelo alle altre.
+- Partite senza quote pubblicate (serie minori, squadre giovanili) restano con le sei
+  celle vuote e non bloccano l'estrazione.
+
 ## Archivio giornaliero e aggiornamento dei risultati
 
 Ogni partita costa una richiesta di storico (`df_hh`), quindi la cronologia non si

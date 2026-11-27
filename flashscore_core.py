@@ -111,10 +111,18 @@ def nome_output(estensione: str, start_dayzone: int, end_dayzone=None) -> Path:
 # badge dell'Excel (H1..Hn / A1..An) e la tabella HTML.
 ULTIMI_INCONTRI = 6
 
-# Posizioni (1-based) delle colonne Excel: le prime 6 sono COUNTRY..AWAY, poi i
-# badge della squadra di casa, quelli della squadra ospite e infine
-# HT / FT / STATE / MATCH ID.
-COL_HOME_BADGES = 7
+# Campi delle quote presenti su ogni partita: prima le quote attuali, poi quelle
+# di apertura. Restano vuoti quando la partita non ha quote pubblicate.
+CAMPI_QUOTE = ("Quota1", "QuotaX", "Quota2", "Apertura1", "AperturaX", "Apertura2")
+
+# Etichette delle colonne quote in Excel, nella tabella dell'app e nell'HTML
+ETICHETTE_QUOTE = ("QUOTA 1", "QUOTA X", "QUOTA 2", "APERTURA 1", "APERTURA X", "APERTURA 2")
+
+# Posizioni (1-based) delle colonne Excel: le prime 6 sono COUNTRY..AWAY, poi le
+# sei colonne delle quote (attuali e di apertura), i badge della squadra di casa,
+# quelli della squadra ospite e infine HT / FT / STATE / MATCH ID.
+COL_QUOTE = 7
+COL_HOME_BADGES = COL_QUOTE + len(CAMPI_QUOTE)
 COL_AWAY_BADGES = COL_HOME_BADGES + ULTIMI_INCONTRI
 COL_TAIL = COL_AWAY_BADGES + ULTIMI_INCONTRI
 
@@ -127,6 +135,12 @@ TEMA_APP = {
         "ORA": 8,
         "HOME": 28,
         "AWAY": 28,
+        "QUOTA 1": 9,
+        "QUOTA X": 9,
+        "QUOTA 2": 9,
+        "APERTURA 1": 11,
+        "APERTURA X": 11,
+        "APERTURA 2": 11,
         "HT": 12,
         "FT": 12,
         "STATE": 16,
@@ -146,6 +160,12 @@ TEMA_CLI = {
         "ORA": 8,
         "HOME": 26,
         "AWAY": 26,
+        "QUOTA 1": 8,
+        "QUOTA X": 8,
+        "QUOTA 2": 8,
+        "APERTURA 1": 10,
+        "APERTURA X": 10,
+        "APERTURA 2": 10,
         "HT": 10,
         "FT": 10,
         "STATE": 15,
@@ -285,6 +305,163 @@ def slugify_team(name: str) -> str:
     s = name.lower().strip()
     s = re.sub(r"[^a-z0-9]+", "-", s).strip("-")
     return s
+
+
+# ─── Quote 1X2: apertura e attuali ──────────────────────────────────────────
+
+# Le quote non stanno nel feed delle partite: arrivano da una query GraphQL
+# persistita ("oce") del servizio quote di Flashscore, una richiesta per partita.
+# geoIpCode decide quali bookmaker rispondono e va sempre inviato, anche vuoto
+# il codice di suddivisione, altrimenti il server risponde 400 invece del JSON.
+QUOTE_URL = "https://global.ds.lsapp.eu/odds/pq_graphql"
+QUOTE_GEO = "IT"
+
+# Header richiesti dal servizio quote: non usa il token x-fsign del feed
+QUOTE_HEADERS = {
+    "accept": "*/*",
+    "accept-language": "en-US,en;q=0.9",
+    "origin": "https://www.flashscore.com",
+    "referer": "https://www.flashscore.com/",
+    "User-Agent": HEADERS["User-Agent"],
+}
+
+# I campi e le etichette delle colonne quote (CAMPI_QUOTE / ETICHETTE_QUOTE)
+# sono dichiarati più in alto, perché servono anche a posizionare le colonne
+# dell'Excel.
+
+
+def _quota(valore) -> str:
+    """Quota formattata con due decimali (stringa vuota se manca o non è un numero)."""
+    try:
+        return f"{float(valore):.2f}"
+    except (TypeError, ValueError):
+        return ""
+
+
+def quote_1x2(match_id, geo=QUOTE_GEO) -> dict:
+    """
+    Quote 1X2 di apertura e attuali di una partita.
+
+    Flashscore pubblica le quote per bookmaker; qui se ne sceglie uno solo, per
+    avere una coppia apertura/attuale coerente: bet365 quando c'è, altrimenti il
+    primo bookmaker disponibile per quel paese.
+
+    Restituisce un dizionario con i CAMPI_QUOTE: i valori mancanti restano
+    stringa vuota, così Excel e tabelle mostrano una cella vuota invece di 0.
+    """
+    vuoto = {campo: "" for campo in CAMPI_QUOTE}
+    if not match_id:
+        return vuoto
+
+    try:
+        risposta = requests.get(
+            QUOTE_URL,
+            params={
+                "_hash": "oce",
+                "eventId": match_id,
+                "projectId": "2",
+                "geoIpCode": geo,
+                "geoIpSubdivisionCode": "",
+            },
+            headers=QUOTE_HEADERS,
+            timeout=20,
+        )
+    except requests.RequestException:
+        return vuoto
+
+    if risposta.status_code != 200:
+        return vuoto
+
+    try:
+        dati = risposta.json()
+    except ValueError:
+        # Il servizio risponde con una pagina HTML quando rifiuta i parametri
+        return vuoto
+
+    evento = (dati.get("data") or {}).get("findOddsByEventId") or {}
+
+    # 1X2 a fine partita: sono le quote mostrate nella scheda "1X2" del sito
+    righe = [
+        riga
+        for riga in evento.get("odds") or []
+        if riga.get("bettingType") == "HOME_DRAW_AWAY"
+        and riga.get("bettingScope") == "FULL_TIME"
+    ]
+    if not righe:
+        return vuoto
+
+    nomi = {}
+    for voce in (evento.get("settings") or {}).get("bookmakers") or []:
+        libro = voce.get("bookmaker") or {}
+        if libro.get("id") is not None:
+            nomi[str(libro["id"])] = str(libro.get("name") or "")
+
+    scelta = next(
+        (
+            riga
+            for riga in righe
+            if nomi.get(str(riga.get("bookmakerId")), "").lower().startswith("bet365")
+        ),
+        righe[0],
+    )
+
+    esiti = [esito for esito in scelta.get("odds") or [] if esito.get("value")]
+    casa = pareggio = ospiti = None
+    senza_pareggio = []
+    for esito in esiti:
+        if esito.get("eventParticipantId"):
+            senza_pareggio.append(esito)
+        elif pareggio is None:
+            # Il pareggio è l'unico esito senza partecipante associato
+            pareggio = esito
+
+    if len(senza_pareggio) >= 2:
+        casa, ospiti = senza_pareggio[0], senza_pareggio[1]
+    elif len(esiti) == 3:
+        # Senza identificativi l'ordine pubblicato è comunque 1, X, 2
+        casa, pareggio, ospiti = esiti
+
+    if casa is None or ospiti is None:
+        return vuoto
+
+    return {
+        "Quota1": _quota(casa.get("value")),
+        "QuotaX": _quota((pareggio or {}).get("value")),
+        "Quota2": _quota(ospiti.get("value")),
+        # Se il bookmaker non pubblica l'apertura vale la quota attuale
+        "Apertura1": _quota(casa.get("opening") or casa.get("value")),
+        "AperturaX": _quota(
+            (pareggio or {}).get("opening") or (pareggio or {}).get("value")
+        ),
+        "Apertura2": _quota(ospiti.get("opening") or ospiti.get("value")),
+    }
+
+
+def aggiungi_quote(partite, geo=QUOTE_GEO):
+    """
+    Aggiunge a ogni partita le quote di apertura e attuali.
+
+    Le quote cambiano durante la giornata, quindi non vengono prese
+    dall'archivio: si richiedono a ogni estrazione, una richiesta per partita,
+    in parallelo come gli storici. Le partite senza quote restano con i campi
+    vuoti e non bloccano le altre.
+    """
+    if not partite:
+        return partite
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        quote = list(
+            executor.map(
+                lambda partita: quote_1x2(partita.get("MatchID"), geo), partite
+            )
+        )
+
+    risultato = []
+    for partita, valori in zip(partite, quote):
+        riga = dict(partita)
+        riga.update(valori)
+        risultato.append(riga)
+    return risultato
 
 
 # ─── Parsing del feed delle partite ──────────────────────────────────────────
@@ -949,6 +1126,7 @@ def scrivi_excel(df: pd.DataFrame, filename: str, tema: dict) -> bool:
     headers = (
         [(nome, larghezze[nome]) for nome in
          ("COUNTRY", "LEAGUE", "DATA", "ORA", "HOME", "AWAY")]
+        + [(etichetta, larghezze[etichetta]) for etichetta in ETICHETTE_QUOTE]
         + [(f"H{i}", larghezze["badge"]) for i in range(1, ULTIMI_INCONTRI + 1)]
         + [(f"A{i}", larghezze["badge"]) for i in range(1, ULTIMI_INCONTRI + 1)]
         + [(nome, larghezze[nome]) for nome in ("HT", "FT", "STATE", "MATCH ID")]
@@ -1013,6 +1191,18 @@ def scrivi_excel(df: pd.DataFrame, filename: str, tema: dict) -> bool:
                 vertical="center",
             )
             if col_idx in [5, 6]:
+                cell.font = Font(bold=True, size=10)
+            if row_idx % 2 == 0:
+                cell.fill = alt_fill
+
+        # Quote 1X2: prima le attuali, poi quelle di apertura (vuote se mancano)
+        for offset, campo in enumerate(CAMPI_QUOTE):
+            cell = ws.cell(
+                row=row_idx, column=COL_QUOTE + offset, value=match.get(campo, "")
+            )
+            cell.border = thin_border
+            cell.alignment = Alignment(horizontal="center", vertical="center")
+            if offset < 3:
                 cell.font = Font(bold=True, size=10)
             if row_idx % 2 == 0:
                 cell.fill = alt_fill

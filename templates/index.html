@@ -173,6 +173,13 @@
                                     <th>Ora</th>
                                     <th>Home</th>
                                     <th>Away</th>
+                                    <!-- Quote 1X2: prima quelle attuali, poi quelle di apertura -->
+                                    <th class="text-center">Q. 1</th>
+                                    <th class="text-center">Q. X</th>
+                                    <th class="text-center">Q. 2</th>
+                                    <th class="text-center">Ap. 1</th>
+                                    <th class="text-center">Ap. X</th>
+                                    <th class="text-center">Ap. 2</th>
                                     <!-- Cronologia: ultimi N incontri totali (casa + trasferta), N da flashscore_core -->
                                     <th class="text-center">Ult. {{ ultimi_incontri }} Casa</th>
                                     <th class="text-center">Ult. {{ ultimi_incontri }} Trasf.</th>
@@ -183,7 +190,7 @@
                             </thead>
                             <tbody id="resultsTableBody">
                                 <tr>
-                                    <td colspan="11" class="text-center text-muted py-4">Seleziona i parametri e avvia la ricerca.</td>
+                                    <td colspan="17" class="text-center text-muted py-4">Seleziona i parametri e avvia la ricerca.</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -303,7 +310,7 @@
                 // 409: sul server è già in corso un'altra estrazione
                 if (response.status === 409) {
                     badgeCount.innerText = 'Estrazione in corso';
-                    tableBody.innerHTML = `<tr><td colspan="11" class="text-center py-4 text-warning-emphasis"><i class="fas fa-hourglass-half me-2"></i>${escapeHtml(data.error || 'Estrazione già in corso.')}</td></tr>`;
+                    tableBody.innerHTML = `<tr><td colspan="17" class="text-center py-4 text-warning-emphasis"><i class="fas fa-hourglass-half me-2"></i>${escapeHtml(data.error || 'Estrazione già in corso.')}</td></tr>`;
                     return;
                 }
 
@@ -325,6 +332,12 @@
                                 <td><span class="badge bg-light text-dark border">${m.Ora}</span></td>
                                 <td>${nomeConPosizione(m.Home, m.PosHome)}</td>
                                 <td>${nomeConPosizione(m.Away, m.PosAway)}</td>
+                                <td class="text-center text-nowrap">${m.Quota1 || '-'}</td>
+                                <td class="text-center text-nowrap">${m.QuotaX || '-'}</td>
+                                <td class="text-center text-nowrap">${m.Quota2 || '-'}</td>
+                                <td class="text-center text-nowrap text-muted">${m.Apertura1 || '-'}</td>
+                                <td class="text-center text-nowrap text-muted">${m.AperturaX || '-'}</td>
+                                <td class="text-center text-nowrap text-muted">${m.Apertura2 || '-'}</td>
                                 <td class="text-center text-nowrap">${formattaCicloBadge(m.Ciclo6_Home, m.Dettagli6_Home)}</td>
                                 <td class="text-center text-nowrap">${formattaCicloBadge(m.Ciclo6_Away, m.Dettagli6_Away)}</td>
                                 <td class="text-center">${m.ScoreHT || '-'}</td>
@@ -335,19 +348,19 @@
                         tableBody.innerHTML = html;
                         filtraPartite();
                     } else {
-                        tableBody.innerHTML = `<tr><td colspan="11" class="text-center text-muted py-4">Nessuna partita trovata per i parametri selezionati.</td></tr>`;
+                        tableBody.innerHTML = `<tr><td colspan="17" class="text-center text-muted py-4">Nessuna partita trovata per i parametri selezionati.</td></tr>`;
                     }
                 } else {
                     // Errore lato server (es. Excel aperto): mostralo invece di restare muti
                     badgeCount.innerText = '0 partite trovate';
-                    tableBody.innerHTML = `<tr><td colspan="11" class="text-center text-danger py-4">${escapeHtml(data.error || 'Errore durante l\'estrazione.')}</td></tr>`;
+                    tableBody.innerHTML = `<tr><td colspan="17" class="text-center text-danger py-4">${escapeHtml(data.error || 'Errore durante l\'estrazione.')}</td></tr>`;
                 }
             } catch (err) {
                 loader.classList.add('d-none');
                 btnSingle.disabled = false;
                 btnRange.disabled = false;
                 badgeCount.innerText = `0 partite trovate`;
-                tableBody.innerHTML = `<tr><td colspan="11" class="text-center text-danger py-4">Errore: ${err.message}</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="17" class="text-center text-danger py-4">Errore: ${err.message}</td></tr>`;
             }
         }
 
@@ -360,11 +373,11 @@
 
             rows.forEach(row => {
                 // Salta la riga del messaggio "Nessuna partita trovata" se presente
-                if (row.cells.length < 11) return;
+                if (row.cells.length < 17) return;
 
                 const countryText = row.cells[0].textContent.toLowerCase();
                 const leagueText = row.cells[1].textContent.toLowerCase();
-                const statusText = row.cells[10].textContent.toLowerCase(); // La colonna Status è l'undicesima (indice 10)
+                const statusText = row.cells[16].textContent.toLowerCase(); // Status è la diciassettesima colonna (indice 16)
 
                 // Verifica se la riga rispetta tutti i filtri compilati
                 const matchCountry = countryText.includes(inputCountry);

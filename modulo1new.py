@@ -10,6 +10,7 @@ from flashscore_core import (
     TEMA_CLI,
     ULTIMI_INCONTRI,
     aggiungi_posizioni,
+    aggiungi_quote,
     nome_con_posizione,
     testo_badge,
     azzera_cache_storico,
@@ -121,6 +122,11 @@ def carica_partite(dayzone, timezone_offset, sourcer_id):
     # di riusare le posizioni salvate nell'archivio
     partite = aggiungi_posizioni(partite, sourcer_id)
 
+    # Le quote (apertura e attuali) cambiano di continuo: si richiedono a ogni
+    # estrazione, non si leggono dall'archivio
+    print("Lettura delle quote 1X2 (apertura e attuali)...")
+    partite = aggiungi_quote(partite)
+
     # Archivio aggiornato con gli ultimi risultati, non solo con quelli delle 6:00
     scrivi_archivio(percorso, partite, creato, timezone_offset, sourcer_id)
     return ordina_per_orario(pd.DataFrame(partite))
@@ -202,6 +208,13 @@ def export_to_html(df: pd.DataFrame, filename: Path):
         score_ht = html.escape(str(row.get("ScoreHT", "")))
         score_ft = html.escape(str(row.get("ScoreFT", "")))
         status_str = html.escape(str(row.get("Status", "")))
+        # Quote 1X2: attuali e di apertura, vuote quando il bookmaker non le ha
+        quote_celle = "".join(
+            f'<td class="center">{html.escape(str(row.get(campo, "")))}</td>'
+            for campo in (
+                "Quota1", "QuotaX", "Quota2", "Apertura1", "AperturaX", "Apertura2"
+            )
+        )
 
         righe_html.append(f"""
         <tr data-country="{country}">
@@ -211,6 +224,7 @@ def export_to_html(df: pd.DataFrame, filename: Path):
             <td class="center">{ora_str}</td>
             <td class="bold">{home_str}</td>
             <td class="bold">{away_str}</td>
+            {quote_celle}
             <td class="center">{ciclo_h}</td>
             <td class="center">{ciclo_a}</td>
             <td class="center">{score_ht}</td>
@@ -271,6 +285,12 @@ def export_to_html(df: pd.DataFrame, filename: Path):
                     <th class="center">ORA</th>
                     <th>HOME</th>
                     <th>AWAY</th>
+                    <th class="center">QUOTA 1</th>
+                    <th class="center">QUOTA X</th>
+                    <th class="center">QUOTA 2</th>
+                    <th class="center">APERTURA 1</th>
+                    <th class="center">APERTURA X</th>
+                    <th class="center">APERTURA 2</th>
                     <th class="center">CICLO {ULTIMI_INCONTRI} CASA</th>
                     <th class="center">CICLO {ULTIMI_INCONTRI} TRASF.</th>
                     <th class="center">HT</th>
