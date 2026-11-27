@@ -104,6 +104,14 @@ viene ricostruito.
   log e JSON/Excel/HTML vengono prodotti lo stesso.
 - Senza `DATABASE_URL` il salvataggio è spento: nessuna connessione, comportamento
   identico a prima.
+- Le quote sono nello storico: `quota_1`, `quota_x`, `quota_2` (attuali) e `apertura_1`,
+  `apertura_x`, `apertura_2` (di apertura), come numeri (`numeric(7,2)`), NULL quando la
+  partita non ha quote. Essendo colonne aggiornabili, ogni estrazione sovrascrive le
+  quote e le aperture con i valori del momento; le righe salvate prima di questa
+  aggiunta restano a NULL finché la partita non viene riletta.
+- Lo schema si aggiorna da solo: `assicura_schema` esegue `ALTER TABLE ... ADD COLUMN IF
+  NOT EXISTS` per le colonne nuove, quindi un database creato prima delle quote (come
+  quello su Neon) non va toccato a mano.
 
 Configurazione (una volta sola, in PowerShell o nel prompt dei comandi):
 

@@ -44,6 +44,12 @@ COLONNE = (
     "score_ht",
     "score_ft",
     "stato",
+    "quota_1",
+    "quota_x",
+    "quota_2",
+    "apertura_1",
+    "apertura_x",
+    "apertura_2",
 )
 
 DDL_TABELLA = f"""
@@ -61,6 +67,13 @@ CREATE TABLE IF NOT EXISTS {NOME_TABELLA} (
     score_ht     text,
     score_ft     text,
     stato        text,
+    -- Quote 1X2 del bookmaker scelto: attuali e di apertura
+    quota_1      numeric(7,2),
+    quota_x      numeric(7,2),
+    quota_2      numeric(7,2),
+    apertura_1   numeric(7,2),
+    apertura_x   numeric(7,2),
+    apertura_2   numeric(7,2),
     aggiornato   timestamptz NOT NULL DEFAULT now(),
     -- La chiave primaria deve contenere la colonna di partizionamento:
     -- MatchID + data identifica la partita anche fra stagioni diverse
@@ -74,7 +87,7 @@ DDL_INDICE = (
 )
 
 # Colonne aggiornate quando la partita esiste già: la data non cambia (fa parte
-# della chiave), tutto il resto sì (orario, punteggi, stato, posizioni).
+# della chiave), tutto il resto sì (orario, punteggi, stato, posizioni, quote).
 AGGIORNABILI = (
     "stagione",
     "ora_partita",
@@ -87,13 +100,44 @@ AGGIORNABILI = (
     "score_ht",
     "score_ft",
     "stato",
+    "quota_1",
+    "quota_x",
+    "quota_2",
+    "apertura_1",
+    "apertura_x",
+    "apertura_2",
+)
+
+# Le quote mancano negli archivi vecchi e nelle partite senza bookmaker: un NULL
+# in arrivo non deve cancellare il valore già salvato, quindi per queste colonne
+# COALESCE tiene il nuovo solo quando c'è.
+COLONNE_QUOTA = (
+    "quota_1",
+    "quota_x",
+    "quota_2",
+    "apertura_1",
+    "apertura_x",
+    "apertura_2",
+)
+
+# Aggiornamento dello schema per i database creati prima delle quote: ADD COLUMN
+# IF NOT EXISTS è innocuo se la colonna c'è già, e su una tabella partizionata
+# Postgres propaga la colonna a tutte le partizioni esistenti.
+AGGIORNAMENTI = tuple(
+    f"ALTER TABLE {NOME_TABELLA} ADD COLUMN IF NOT EXISTS {colonna} numeric(7,2)"
+    for colonna in COLONNE_QUOTA
 )
 
 UPSERT = (
     f"INSERT INTO {NOME_TABELLA} ({', '.join(COLONNE)}, aggiornato) "
     f"VALUES ({', '.join(['%s'] * len(COLONNE))}, now()) "
     "ON CONFLICT (match_id, data_partita) DO UPDATE SET "
-    + ", ".join(f"{colonna} = EXCLUDED.{colonna}" for colonna in AGGIORNABILI)
+    + ", ".join(
+        f"{colonna} = EXCLUDED.{colonna}"
+        if colonna not in COLONNE_QUOTA
+        else f"{colonna} = COALESCE(EXCLUDED.{colonna}, {NOME_TABELLA}.{colonna})"
+        for colonna in AGGIORNABILI
+    )
     + ", aggiornato = now()"
 )
 
@@ -140,6 +184,15 @@ def _ora(valore):
         return None
 
 
+def _quota(valore):
+    """'2.40' -> 2.4; None se la partita non ha quella quota."""
+    testo = str(valore if valore is not None else "").replace(",", ".").strip()
+    try:
+        return round(float(testo), 2)
+    except ValueError:
+        return None
+
+
 def _righe(partite):
     """Trasforma le partite dell'archivio nelle tuple da inserire."""
     righe = []
@@ -166,6 +219,12 @@ def _righe(partite):
                 partita.get("ScoreHT"),
                 partita.get("ScoreFT"),
                 partita.get("Status"),
+                _quota(partita.get("Quota1")),
+                _quota(partita.get("QuotaX")),
+                _quota(partita.get("Quota2")),
+                _quota(partita.get("Apertura1")),
+                _quota(partita.get("AperturaX")),
+                _quota(partita.get("Apertura2")),
             )
         )
     return righe
@@ -191,6 +250,9 @@ def assicura_schema(conn, anni=None):
     anni = set(anni or ()) | {date.today().year}
     with conn.cursor() as cur:
         cur.execute(DDL_TABELLA)
+        # Un comando per volta: psycopg non manda più istruzioni in un solo execute
+        for istruzione in AGGIORNAMENTI:
+            cur.execute(istruzione)
         for anno in sorted(anni):
             cur.execute(ddl_partizione(anno))
         cur.execute(DDL_INDICE)
