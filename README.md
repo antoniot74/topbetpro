@@ -177,5 +177,23 @@ lasciare la riga senza cronologia in silenzio. A fine estrazione app e script st
   voci finiscono in `logs/server.log` come `[WHITELIST] scartato ...`. Le nazioni
   fuori perimetro (Brasile, coppe europee, ecc.) non vengono segnalate: sono escluse
   per scelta, non per errore.
-#   t o p b e t p r o  
- 
+
+## Accesso protetto (deploy pubblico)
+
+Su un indirizzo raggiungibile da internet chiunque abbia il link potrebbe avviare
+un'estrazione o scaricare l'Excel. Se la variabile `APP_PASSWORD` è impostata,
+`/api/run` e `/download` chiedono una password condivisa tramite autenticazione HTTP
+Basic: l'utente non conta, conta solo la password. Il resto dell'app (pagina, tabella,
+parametri) resta libero.
+
+- La password passa **solo** per variabile d'ambiente, mai nel codice: in locale
+  `setx APP_PASSWORD "..."` (vale dalla sessione successiva), su Render
+  `Environment -> Add Environment Variable`.
+- Il browser chiede le credenziali la prima volta e le riusa per lo stesso sito:
+  aprire `/download` una volta basta perché anche `/api/run` funzioni.
+- Per gli script c'è l'intestazione `X-Access-Token`, equivalente al Basic:
+  `curl -H "X-Access-Token: ..." -H "Content-Type: application/json" -X POST .../api/run -d '{}'`
+- Senza `APP_PASSWORD` le due rotte restano aperte come prima (uso locale ed EXE non
+  cambiano) e nei log compare `[ACCESSO] APP_PASSWORD non impostata`.
+- Il confronto usa `hmac.compare_digest`: il tempo di risposta non rivela quanti
+  caratteri erano giusti.

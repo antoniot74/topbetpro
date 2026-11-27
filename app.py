@@ -1,5 +1,9 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from functools import wraps
 from pathlib import Path
+import base64
+import hmac
+import os
 import threading
 
 from flask import Flask, jsonify, render_template, request, send_file
@@ -27,6 +31,62 @@ from flashscore_core import (
 )
 
 app = Flask(__name__)
+
+# ---------------------------------------------------------------------------
+# Accesso protetto
+# ---------------------------------------------------------------------------
+# Con l'app su un indirizzo pubblico chiunque abbia il link potrebbe far partire
+# un'estrazione o scaricare l'Excel: se APP_PASSWORD è impostata, /api/run e
+# /download chiedono una password condivisa (HTTP Basic, l'utente non conta).
+# Il browser la chiede una volta e la riusa; senza APP_PASSWORD non cambia nulla,
+# così l'uso locale e l'EXE restano come prima.
+PASSWORD_ACCESSO = os.environ.get("APP_PASSWORD", "")
+
+if not PASSWORD_ACCESSO:
+    print(
+        "[ACCESSO] APP_PASSWORD non impostata: /api/run e /download sono aperti.",
+        flush=True,
+    )
+
+
+def richiede_password(vista):
+    """Esegue la vista solo se arriva la password condivisa."""
+
+    @wraps(vista)
+    def wrapper(*args, **kwargs):
+        if not PASSWORD_ACCESSO:
+            return vista(*args, **kwargs)
+
+        password = ""
+        intestazione = request.headers.get("Authorization", "")
+        if intestazione.startswith("Basic "):
+            try:
+                # Nel Basic arriva "utente:password" codificato in base64
+                credenziali = base64.b64decode(intestazione[6:]).decode("utf-8")
+            except (ValueError, UnicodeDecodeError):
+                credenziali = ""
+            if ":" in credenziali:
+                password = credenziali.split(":", 1)[1]
+        else:
+            # Alternativa per curl e script: stessa password in un header
+            password = request.headers.get("X-Access-Token", "")
+
+        # compare_digest confronta in tempo costante: il tempo di risposta non
+        # rivela quanti caratteri erano giusti
+        if password and hmac.compare_digest(
+            password.encode(), PASSWORD_ACCESSO.encode()
+        ):
+            return vista(*args, **kwargs)
+
+        risposta = jsonify({"success": False, "error": "Accesso richiesto."})
+        # WWW-Authenticate fa comparire la richiesta di credenziali del browser
+        risposta.headers["WWW-Authenticate"] = (
+            'Basic realm="Estrazione Flashscore", charset="UTF-8"'
+        )
+        return risposta, 401
+
+    return wrapper
+
 
 # Lucchetto per le estrazioni: ne consente una sola alla volta.
 # Due run in parallelo consumerebbero la rete due volte e, senza questo blocco,
@@ -215,6 +275,7 @@ def index():
 
 
 @app.route("/api/run", methods=["POST"])
+@richiede_password
 def run_script():
     # Se un'estrazione è già in corso rifiuto subito la seconda richiesta (409):
     # il client mostra un avviso invece di restare in attesa per minuti
@@ -301,6 +362,7 @@ def ultimo_excel() -> Path | None:
 
 
 @app.route("/download")
+@richiede_password
 def download():
     # Si scarica sempre l'ultimo file prodotto: nessuno stato da tenere in memoria,
     # quindi l'endpoint funziona anche dopo un riavvio del server
