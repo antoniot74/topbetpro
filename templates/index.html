@@ -28,21 +28,22 @@
         .badge-s { background-color: #dc2626; }
         .badge-empty { background-color: #e9ecef; color: #6c757d; }
 
-        /* Schermata di apertura: il video promo a tutto schermo sopra l'app */
-        .splash {
-            position: fixed;
-            inset: 0;
-            z-index: 2000;
+        /* Home: il video di presentazione, grande ma sotto la barra di menu,
+           così le voci del menu restano sempre raggiungibili */
+        .home-video {
+            position: relative;
             background: #000;
             display: flex;
             align-items: center;
             justify-content: center;
-            opacity: 1;
-            transition: opacity 0.6s ease;
+            height: calc(100vh - 88px);
+            min-height: 320px;
+            overflow: hidden;
         }
-        .splash-chiuso { opacity: 0; pointer-events: none; }
-        .splash-video { width: 100%; height: 100%; object-fit: contain; background: #000; }
-        .splash-azioni {
+        /* L'attributo hidden deve vincere sul display: flex della vista */
+        .home-video[hidden] { display: none !important; }
+        .home-video video { width: 100%; height: 100%; object-fit: contain; }
+        .home-video-azioni {
             position: absolute;
             right: 24px;
             bottom: 24px;
@@ -60,7 +61,9 @@
             border: 0;
             padding: 0;
             font-size: 1rem;
+            text-decoration: none;
         }
+        .nav-update:hover { text-decoration: none; }
         .nav-update:hover, .nav-update.attivo { color: #fff; }
 
         /* Tooltip dei badge V/P/S: risultato, squadre e data dell'incontro */
@@ -104,32 +107,38 @@
 </head>
 <body>
 
-    <!-- Video di apertura: l'app parte da qui, la pagina di estrazione sta
-         dietro la voce di menu "Update Date" accanto al marchio -->
-    <div id="splash" class="splash">
-        <video id="videoIntro" class="splash-video"
-               src="{{ url_for('static', filename='intro.mp4') }}"
-               playsinline preload="auto"></video>
-        <div class="splash-azioni">
-            <!-- Compare solo se il browser blocca l'autoplay con l'audio -->
-            <button type="button" id="btnAudio" class="btn btn-sm btn-light fw-bold d-none">
-                <i class="fas fa-volume-high me-1"></i>Attiva audio
-            </button>
-            <button type="button" class="btn btn-sm btn-warning text-dark fw-bold" onclick="chiudiSplash()">
-                Entra <i class="fas fa-arrow-right ms-1"></i>
-            </button>
-        </div>
-    </div>
-
     <nav class="navbar navbar-dark shadow-sm py-3 mb-4">
         <div class="container-fluid px-4">
             <div class="d-flex align-items-center gap-4">
                 <span class="navbar-brand mb-0 h1 fs-4"><i class="fas fa-futbol me-2"></i>TOP-BETTING PRO MANAGER</span>
-                <button type="button" id="linkUpdate" class="nav-update attivo" onclick="mostraUpdateDate()">Update Date</button>
+                <div class="d-flex align-items-center gap-3">
+                    <!-- Home: il video di presentazione. Update Date: la pagina di estrazione.
+                         Come funziona: la pagina pubblica che spiega l'app. -->
+                    <button type="button" id="linkHome" class="nav-update attivo" onclick="mostraHome()">Home</button>
+                    <button type="button" id="linkUpdate" class="nav-update" onclick="mostraUpdateDate()">Update Date</button>
+                    <a href="{{ url_for('come_funziona') }}" class="nav-update">Come funziona</a>
+                </div>
             </div>
             <span class="text-white-50">Version 2026-2027</span>
         </div>
     </nav>
+
+    <!-- Home: il video di presentazione. L'app si apre qui, poi si passa a
+         "Update Date" dal menu (o quando il video finisce). -->
+    <section id="vistaHome" class="home-video">
+        <video id="videoIntro"
+               src="{{ url_for('static', filename='intro.mp4') }}"
+               playsinline preload="auto"></video>
+        <div class="home-video-azioni">
+            <!-- Compare solo se il browser blocca l'autoplay con l'audio -->
+            <button type="button" id="btnAudio" class="btn btn-sm btn-light fw-bold d-none">
+                <i class="fas fa-volume-high me-1"></i>Attiva audio
+            </button>
+            <button type="button" class="btn btn-sm btn-warning text-dark fw-bold" onclick="scopriApp()">
+                Salta video <i class="fas fa-arrow-right ms-1"></i>
+            </button>
+        </div>
+    </section>
 
     <div id="vistaUpdate" class="container-fluid px-4 d-none">
         <div class="row mb-4">
@@ -259,55 +268,66 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        // ── Video di apertura e menu "Update Date" ────────────────────────────
-        const splash = document.getElementById('splash');
+        // ── Viste dell'app: Home (video) e Update Date (estrazione) ───────────
+        const vistaHome = document.getElementById('vistaHome');
         const videoIntro = document.getElementById('videoIntro');
         const vistaUpdate = document.getElementById('vistaUpdate');
         const btnAudio = document.getElementById('btnAudio');
+        const linkHome = document.getElementById('linkHome');
         const linkUpdate = document.getElementById('linkUpdate');
 
-        // Mostra la pagina di estrazione (per ora è l'unica voce del menu)
-        function scopriApp() {
-            vistaUpdate.classList.remove('d-none');
-            linkUpdate.classList.add('attivo');
+        // Una sola voce di menu evidenziata alla volta
+        function attiva(voce) {
+            [linkHome, linkUpdate].forEach((elemento) => {
+                if (elemento) elemento.classList.toggle('attivo', elemento === voce);
+            });
         }
 
-        // Chiude il video di apertura e porta alla pagina dell'app
-        function chiudiSplash() {
-            scopriApp();
-            if (!splash || splash.classList.contains('splash-chiuso')) return;
-            splash.classList.add('splash-chiuso');
-            videoIntro.pause();
-            setTimeout(() => splash.remove(), 700);
-        }
-
-        // Voce di menu "Update Date": scopre la pagina e, se il video è ancora
-        // in corso, chiude anche quello
-        function mostraUpdateDate() {
-            scopriApp();
-            chiudiSplash();
-        }
-
-        // Il browser fa partire i video automaticamente solo senza audio: provo
-        // con l'audio e, se lo blocca, parte muto con il pulsante per attivarlo
-        (async function avviaIntro() {
-            if (!videoIntro) return chiudiSplash();
-            videoIntro.addEventListener('ended', chiudiSplash);
-            videoIntro.addEventListener('error', chiudiSplash);
+        // Fa partire il video dall'inizio: il browser lo consente con l'audio
+        // solo dopo un gesto dell'utente, altrimenti si riparte muti
+        async function avviaVideo() {
+            videoIntro.currentTime = 0;
             videoIntro.muted = false;
             try {
                 await videoIntro.play();
+                btnAudio.classList.add('d-none');
             } catch (errore) {
                 videoIntro.muted = true;
                 try {
                     await videoIntro.play();
                 } catch (secondoErrore) {
-                    chiudiSplash();
+                    scopriApp();
                     return;
                 }
                 btnAudio.classList.remove('d-none');
             }
-        })();
+        }
+
+        // Home: il video di presentazione, riavviato dall'inizio
+        function mostraHome() {
+            vistaUpdate.classList.add('d-none');
+            vistaHome.hidden = false;
+            attiva(linkHome);
+            avviaVideo();
+        }
+
+        // Pagina di estrazione (voce "Update Date" e fine del video)
+        function scopriApp() {
+            vistaHome.hidden = true;
+            videoIntro.pause();
+            vistaUpdate.classList.remove('d-none');
+            attiva(linkUpdate);
+        }
+
+        function mostraUpdateDate() {
+            scopriApp();
+        }
+
+        // Apertura dell'app: si parte dalla Home con il video
+        videoIntro.addEventListener('ended', scopriApp);
+        videoIntro.addEventListener('error', scopriApp);
+        attiva(linkHome);
+        avviaVideo();
 
         if (btnAudio) {
             btnAudio.addEventListener('click', () => {

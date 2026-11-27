@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TOP BET PRO — come funziona</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f8f9fa; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .navbar { background: linear-gradient(135deg, #1e3c72, #2a5298); }
+        .nav-link { color: #ffd764; font-weight: 600; }
+        .nav-link:hover { color: #fff; }
+        .hero {
+            background: radial-gradient(circle at 20% 20%, #22315c 0%, #0c1730 65%, #060c1a 100%);
+            color: #fff;
+        }
+        .hero h1 { font-size: clamp(2rem, 5vw, 3.4rem); font-weight: 800; letter-spacing: -0.5px; }
+        .oro { color: #e7b33c; }
+        .sottotitolo { color: #c8d3e6; font-size: 1.15rem; max-width: 780px; }
+        .card { border: none; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border-radius: 12px; }
+        .card i.fa-solid, .card i.fa-regular { color: #2a5298; }
+        h2 { font-size: 1.6rem; font-weight: 700; color: #1e3c72; }
+        h2 i { color: #e7b33c; }
+        .passo {
+            display: flex; gap: 14px; align-items: flex-start;
+            background: #fff; border-radius: 12px; padding: 16px 18px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05); height: 100%;
+        }
+        .passo .numero {
+            flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%;
+            background: linear-gradient(135deg, #e7b33c, #b8862a);
+            color: #1a1206; font-weight: 800; display: grid; place-items: center;
+        }
+        .badge-form {
+            display: inline-block; width: 22px; height: 22px; line-height: 22px;
+            text-align: center; border-radius: 4px; font-weight: 700; font-size: 12px;
+            color: #fff; margin-right: 4px;
+        }
+        .badge-v { background-color: #16a34a; }
+        .badge-p { background-color: #eab308; color: #111; }
+        .badge-s { background-color: #dc2626; }
+        .tabella-colonne td:first-child { font-family: ui-monospace, Consolas, monospace; font-weight: 600; white-space: nowrap; }
+        .nota { background: #fff8e6; border-left: 4px solid #e7b33c; border-radius: 8px; padding: 14px 16px; }
+        footer { background: #1e3c72; color: #c8d3e6; }
+        footer a { color: #ffd764; }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar navbar-dark shadow-sm py-3">
+        <div class="container">
+            <a class="navbar-brand mb-0 h1 fs-5 text-decoration-none text-white" href="/">
+                <i class="fas fa-futbol me-2"></i>TOP-BETTING PRO MANAGER
+            </a>
+            <div class="d-flex gap-4">
+                <a class="nav-link" href="/">Apri l'app</a>
+                <a class="nav-link" href="#come-si-usa">Come si usa</a>
+                <a class="nav-link" href="#dati">I dati</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero -->
+    <header class="hero py-5">
+        <div class="container py-4">
+            <span class="badge rounded-pill text-bg-warning text-dark fw-bold mb-3">Versione 2026-2027</span>
+            <h1 class="mb-3">Le partite che segui, <span class="oro">con le quote</span>, in un unico file.</h1>
+            <p class="sottotitolo mb-4">
+                TOP BET PRO estrae da Flashscore le partite dei principali campionati europei,
+                le arricchisce con la cronologia recente di ogni squadra, la posizione in classifica
+                e le quote 1X2 di apertura e attuali, e le consegna come foglio Excel, tabella web
+                e pagina HTML consultabile.
+            </p>
+            <a href="/" class="btn btn-warning text-dark fw-bold px-4 py-2">
+                <i class="fas fa-play me-2"></i>Apri l'applicazione
+            </a>
+            <a href="#cosa-contiene" class="btn btn-outline-light px-4 py-2 ms-2">Scopri cosa contiene</a>
+        </div>
+    </header>
+
+    <main class="container py-5">
+
+        <!-- Cos'è e a cosa serve -->
+        <section id="cosa-contiene" class="mb-5">
+            <h2 class="mb-3"><i class="fas fa-list-check me-2"></i>Cosa contiene ogni estrazione</h2>
+            <div class="row g-3">
+                <div class="col-md-6 col-lg-4">
+                    <div class="card h-100 p-4">
+                        <i class="fas fa-table-list fs-4 mb-2"></i>
+                        <h3 class="h6 fw-bold">Partite e orari</h3>
+                        <p class="mb-0 small text-secondary">
+                            Paese, competizione, data e ora di ogni incontro, con la posizione in
+                            classifica delle due squadre accanto al nome.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="card h-100 p-4">
+                        <i class="fas fa-clock-rotate-left fs-4 mb-2"></i>
+                        <h3 class="h6 fw-bold">Cronologia V/P/S</h3>
+                        <p class="mb-0 small text-secondary">
+                            Gli ultimi {{ ultimi_incontri }} incontri di ogni squadra, casa e trasferta
+                            insieme, come badge colorati con il dettaglio nel tooltip.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="card h-100 p-4">
+                        <i class="fas fa-scale-balanced fs-4 mb-2"></i>
+                        <h3 class="h6 fw-bold">Quote 1X2</h3>
+                        <p class="mb-0 small text-secondary">
+                            Quota di apertura e quota attuale per 1, X e 2, dello stesso bookmaker,
+                            così il movimento della linea si legge a colpo d'occhio.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="card h-100 p-4">
+                        <i class="fas fa-futbol fs-4 mb-2"></i>
+                        <h3 class="h6 fw-bold">Risultati e stato</h3>
+                        <p class="mb-0 small text-secondary">
+                            Punteggio del primo tempo e finale, stato della partita
+                            (finita, intervallo, rinviata, a tavolino...) e identificativo dell'incontro.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="card h-100 p-4">
+                        <i class="fas fa-file-excel fs-4 mb-2"></i>
+                        <h3 class="h6 fw-bold">Excel pronto all'uso</h3>
+                        <p class="mb-0 small text-secondary">
+                            Un .xlsx con intestazioni bloccate, filtri attivi, badge colorati e
+                            colonne dimensionate: si apre e si legge subito.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="card h-100 p-4">
+                        <i class="fas fa-database fs-4 mb-2"></i>
+                        <h3 class="h6 fw-bold">Storico persistente</h3>
+                        <p class="mb-0 small text-secondary">
+                            Ogni aggiornamento viene salvato su PostgreSQL hosted: i dati restano
+                            anche quando il disco del server web si svuota.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Come si usa -->
+        <section id="come-si-usa" class="mb-5">
+            <h2 class="mb-3"><i class="fas fa-hand-pointer me-2"></i>Come si usa</h2>
+            <div class="row g-3">
+                <div class="col-md-6 col-lg-3">
+                    <div class="passo">
+                        <span class="numero">1</span>
+                        <div>
+                            <strong class="d-block">Apri Update Date</strong>
+                            <span class="small text-secondary">
+                                Dal menu in alto, accanto al marchio. La Home mostra il video di presentazione.
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-3">
+                    <div class="passo">
+                        <span class="numero">2</span>
+                        <div>
+                            <strong class="d-block">Scegli fuso e giorni</strong>
+                            <span class="small text-secondary">
+                                Imposta il fuso orario e il giorno di partenza: singolo giorno oppure
+                                quattro giorni consecutivi con "Loading 4Day".
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-3">
+                    <div class="passo">
+                        <span class="numero">3</span>
+                        <div>
+                            <strong class="d-block">Avvia l'estrazione</strong>
+                            <span class="small text-secondary">
+                                La tabella si popola con partite, badge e quote. La prima estrazione
+                                della giornata è la più lenta: costruisce l'archivio.
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-3">
+                    <div class="passo">
+                        <span class="numero">4</span>
+                        <div>
+                            <strong class="d-block">Scarica l'Excel</strong>
+                            <span class="small text-secondary">
+                                Compare il pulsante "Scarica .xlsx": il file porta le date dell'intervallo
+                                nel nome, così non si sovrascrive con estrazioni diverse.
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Le colonne -->
+        <section id="colonne" class="mb-5">
+            <h2 class="mb-3"><i class="fas fa-table-columns me-2"></i>Le colonne del file</h2>
+            <div class="card p-0 overflow-hidden">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 tabella-colonne">
+                        <thead class="table-light">
+                            <tr><th style="width: 190px;">Colonna</th><th>Significato</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>COUNTRY</td><td>Paese della competizione.</td></tr>
+                            <tr><td>LEAGUE</td><td>Campionato o girone (es. "Serie C - Group A").</td></tr>
+                            <tr><td>DATA / ORA</td><td>Data e orario di inizio, convertiti nel fuso scelto.</td></tr>
+                            <tr><td>HOME / AWAY</td><td>Squadre, con la posizione in classifica fra parentesi quadre.</td></tr>
+                            <tr><td>QUOTA 1 / X / 2</td><td>Quote attuali del bookmaker di riferimento.</td></tr>
+                            <tr><td>APERTURA 1 / X / 2</td><td>Quote di apertura dello stesso bookmaker: il confronto mostra il movimento.</td></tr>
+                            <tr><td>H1 … H{{ ultimi_incontri }}</td><td>Ultimi {{ ultimi_incontri }} incontri della squadra di casa, come badge V/P/S.</td></tr>
+                            <tr><td>A1 … A{{ ultimi_incontri }}</td><td>Ultimi {{ ultimi_incontri }} incontri della squadra ospite.</td></tr>
+                            <tr><td>HT / FT</td><td>Punteggio al primo tempo e finale, per le partite concluse.</td></tr>
+                            <tr><td>STATE</td><td>Stato dell'incontro in italiano: Finita, Intervallo, Primo tempo, Posticipata...</td></tr>
+                            <tr><td>MATCH ID</td><td>Identificativo Flashscore della partita, utile per risalire all'incontro.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="mt-3 small text-secondary">
+                <span class="badge-form badge-v">V</span> vittoria &nbsp;
+                <span class="badge-form badge-p">P</span> pareggio &nbsp;
+                <span class="badge-form badge-s">S</span> sconfitta &nbsp; — nell'app e nella pagina HTML
+                il passaggio del mouse su un badge mostra risultato, squadre e data dell'incontro.
+            </div>
+        </section>
+
+        <!-- Dati -->
+        <section id="dati" class="mb-5">
+            <h2 class="mb-3"><i class="fas fa-satellite-dish me-2"></i>Da dove arrivano i dati</h2>
+            <div class="row g-4">
+                <div class="col-lg-6">
+                    <h3 class="h6 fw-bold">Feed delle partite</h3>
+                    <p class="small text-secondary">
+                        Il calendario e i risultati arrivano dal feed di Flashscore: una richiesta per
+                        ogni giorno dell'intervallo, riscaricata a ogni estrazione perché punteggi e
+                        stato cambiano di continuo.
+                    </p>
+                    <h3 class="h6 fw-bold mt-3">Cronologia delle squadre</h3>
+                    <p class="small text-secondary">
+                        Gli ultimi incontri costano una richiesta per partita. Per non ripeterle a
+                        ogni clic, il primo avvio della giornata costruisce un archivio in
+                        <code>output/</code>: i richiami successivi riscaricano solo il calendario e
+                        aggiornano i risultati riga per riga. Le partite comparse dopo (recuperi,
+                        orari aggiunti) vengono completate al volo.
+                    </p>
+                </div>
+                <div class="col-lg-6">
+                    <h3 class="h6 fw-bold">Quote</h3>
+                    <p class="small text-secondary">
+                        Le quote non sono nel feed delle partite: si leggono dal servizio quote di
+                        Flashscore, una richiesta per partita, scegliendo un solo bookmaker per non
+                        mescolare operatori diversi (bet365 quando disponibile, altrimenti il primo
+                        pubblicato per l'Italia). Cambiano di continuo, quindi vengono richieste a
+                        ogni estrazione.
+                    </p>
+                    <h3 class="h6 fw-bold mt-3">Classifica</h3>
+                    <p class="small text-secondary">
+                        La posizione in classifica si scarica una volta per competizione, non per
+                        partita; per coppe e play-off, dove la classifica non esiste, la parentesi
+                        accanto al nome semplicemente non compare.
+                    </p>
+                </div>
+            </div>
+            <div class="nota mt-4 small">
+                <strong>Partite senza quote?</strong> Serie minori e squadre giovanili spesso non
+                hanno bookmaker associati: le sei celle restano vuote e l'estrazione prosegue
+                normalmente.
+            </div>
+        </section>
+
+        <!-- Campionati -->
+        <section id="campionati" class="mb-5">
+            <h2 class="mb-3"><i class="fas fa-trophy me-2"></i>Campionati inclusi</h2>
+            <p class="small text-secondary">
+                L'elenco è una whitelist: tutto ciò che non è elencato viene scartato. Se un
+                campionato cambia nome, l'app lo segnala in un avviso giallo nella pagina di
+                estrazione, così si può aggiornare l'elenco invece di perdere le partite in silenzio.
+            </p>
+            <div class="card p-4">
+                <ul class="mb-0 small">
+                    {% for paese, elenco in campionati.items() %}
+                    <li class="mb-1"><strong>{{ paese|title }}</strong>: {{ elenco|join(' · ') }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </section>
+
+        <!-- Storico e limiti -->
+        <section id="tecnica" class="mb-5">
+            <h2 class="mb-3"><i class="fas fa-server me-2"></i>Storico, accesso e limiti</h2>
+            <div class="row g-4">
+                <div class="col-lg-4">
+                    <div class="card h-100 p-4">
+                        <h3 class="h6 fw-bold">Storico su PostgreSQL</h3>
+                        <p class="mb-0 small text-secondary">
+                            Le partite sono salvate in una tabella partizionata per anno, con
+                            chiave partita + data: gli aggiornamenti della giornata riscrivono la
+                            riga invece di duplicarla, e le quote viaggiano nello stesso record.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="card h-100 p-4">
+                        <h3 class="h6 fw-bold">Accesso protetto</h3>
+                        <p class="mb-0 small text-secondary">
+                            L'estrazione e il download chiedono una password condivisa (HTTP Basic):
+                            la pagina resta pubblica, i dati no. Senza password impostata sul server
+                            l'app funziona come sempre, in locale.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="card h-100 p-4">
+                        <h3 class="h6 fw-bold">Limiti dell'hosting gratuito</h3>
+                        <p class="mb-0 small text-secondary">
+                            Dopo 15 minuti di inattività il servizio va in pausa e il primo accesso
+                            richiede circa un minuto. Il disco è effimero (Excel e archivi si perdono
+                            al riavvio, lo storico resta su PostgreSQL) e gira un solo processo:
+                            un'estrazione alla volta.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="py-4 mt-4">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="small">TOP BET PRO MANAGER — versione 2026-2027</span>
+            <span class="small">
+                <a href="/" class="text-decoration-none">Apri l'applicazione</a> ·
+                <a href="#top" class="text-decoration-none">Torna su</a>
+            </span>
+        </div>
+    </footer>
+
+</body>
+</html>

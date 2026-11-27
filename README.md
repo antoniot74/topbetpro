@@ -33,18 +33,28 @@ Cartelle tecniche da non modificare a mano: `.venv/` (ambiente Python), `build/`
 .venv/Scripts/python.exe modulo1new.py
 ```
 
-## Schermata di apertura e menu "Update Date"
+## Home, Update Date e Come funziona
 
-Aprendo l'app parte il video promo a tutto schermo (`static/intro.mp4`, caricato da
-`/static/intro.mp4`), poi compare la pagina di estrazione. La pagina vive dietro la voce
-di menu **Update Date** accanto al marchio nella barra in alto: la si può riaprire da lì
-in qualsiasi momento.
+Aprendo l'app si parte dalla **Home**, con il video di presentazione (`static/intro.mp4`,
+servito su `/static/intro.mp4`): grande quanto la finestra, ma sotto la barra di menu,
+così le voci restano sempre raggiungibili. Il menu accanto al marchio ha tre voci:
 
-- Il browser concede l'autoplay solo senza audio: l'app prova prima con l'audio e, se
-  viene bloccato, fa partire il video muto mostrando il pulsante "Attiva audio".
-- Il pulsante "Entra" (o la fine del video) chiude la schermata di apertura.
-- Il video si rigenera con `promo/build_video.py`: foto, logo oro, particelle e musica
-  sono generati dallo script, poi il montaggio finisce in `static/intro.mp4`.
+- **Home** — il video, riavviabile dall'inizio quando si vuole;
+- **Update Date** — la pagina di estrazione (parametri, tabella risultati, download);
+- **Come funziona** — la pagina pubblica `/come-funziona` (`templates/landing.html`) che
+  spiega l'app: cosa contiene, come si usa, significato delle colonne, da dove arrivano
+  i dati, campionati inclusi, storico PostgreSQL e limiti dell'hosting.
+
+Note sul video:
+
+- il browser concede l'autoplay con audio solo dopo un gesto dell'utente: l'app prova
+  prima con l'audio e, se viene bloccato, parte muta mostrando il pulsante "Attiva audio";
+- a fine video si passa da soli a **Update Date**, oppure subito con "Salta video";
+- si rigenera con `promo/build_video.py`: foto, logo oro, particelle e musica sono
+  generati dallo script, poi il montaggio finisce in `static/intro.mp4`.
+
+La landing non espone dati né azioni: `/api/run` e `/download` restano protetti dalla
+password condivisa.
 
 ## File prodotti
 

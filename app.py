@@ -279,6 +279,21 @@ def index():
     return render_template("index.html", ultimi_incontri=ULTIMI_INCONTRI)
 
 
+@app.route("/come-funziona")
+def come_funziona():
+    """
+    Pagina pubblica che spiega l'applicazione: è la landing del servizio.
+
+    Non espone dati né azioni: l'estrazione e il download restano protetti,
+    quindi la si può lasciare aperta a chi arriva dal link.
+    """
+    return render_template(
+        "landing.html",
+        ultimi_incontri=ULTIMI_INCONTRI,
+        campionati=ALLOWED_LEAGUES,
+    )
+
+
 @app.route("/api/run", methods=["POST"])
 @richiede_password
 def run_script():
