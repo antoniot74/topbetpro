@@ -37,10 +37,12 @@ Cartelle tecniche da non modificare a mano: `.venv/` (ambiente Python), `build/`
 
 Aprendo l'app si parte dalla **Home**, con il video di presentazione (`static/intro.mp4`,
 servito su `/static/intro.mp4`): grande quanto la finestra, ma sotto la barra di menu,
-così le voci restano sempre raggiungibili. Il menu accanto al marchio ha tre voci:
+così le voci restano sempre raggiungibili. Il menu accanto al marchio ha quattro voci:
 
 - **Home** — il video, riavviabile dall'inizio quando si vuole;
 - **Update Date** — la pagina di estrazione (parametri, tabella risultati, download);
+- **3Draws** — la pagina `/3draws` (`templates/tredraws.html`) con le squadre che hanno
+  pareggiato le ultime 3 partite di fila;
 - **Come funziona** — la pagina pubblica `/come-funziona` (`templates/landing.html`) che
   spiega l'app: cosa contiene, come si usa, significato delle colonne, da dove arrivano
   i dati, campionati inclusi, storico PostgreSQL e limiti dell'hosting.
@@ -57,6 +59,27 @@ Note sul video:
 
 La landing non espone dati né azioni: `/api/run` e `/download` restano protetti dalla
 password condivisa.
+
+## 3Draws: pareggi consecutivi
+
+`/3draws` (motore in `metodo_3draws.py`, JSON su `POST /api/3draws`) estrae la giornata
+con `get_matches_range` e tiene solo gli incontri in cui la squadra di casa o quella in
+trasferta ha **almeno 3 pareggi consecutivi**, contati dal più recente nella forma
+`Ciclo6_*`. Sull'incontro selezionato applica i requisiti del metodo Apocalypse
+(lezione 1, pareggi consecutivi):
+
+- **qualità dei pareggi**: poveri (0-0, 1-1) indicano pochi gol e favoriscono l'ospite,
+  ricchi (2-2, 3-3) lasciano aperto il pareggio e decidono 1 o 2;
+- **posizione in classifica** come secondo filtro, con la squadra meglio piazzata;
+- **quote**: con l'1 ad almeno 4,00 scatta la variante «quote invertite» (copertura X e 2,
+  mai l'1, lezione 3); con la squadra in serie in trasferta e il 2 fra 2,50 e 5,00 si gioca
+  il 2 (lezione 7);
+- **segno**: dopo 3 o più pareggi il metodo esclude il pareggio da solo e indica 1 o 2.
+
+La pagina mostra per ogni requisito se è verificabile sui dati (serie, qualità,
+classifica, quote) e ha l'interruttore «Solo incontri con i requisiti completi», attivo
+per default: un incontro senza quote resta visibile solo disattivandolo. Nessuna
+probabilità né resa è calcolata: sono condizioni di selezione, non previsioni.
 
 ## File prodotti
 

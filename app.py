@@ -9,6 +9,7 @@ import threading
 from flask import Flask, jsonify, render_template, request, send_file
 import pandas as pd
 
+from metodo_3draws import analizza as analizza_3draws
 from flashscore_core import (
     OUTPUT_DIR,
     TEMA_APP,
@@ -277,6 +278,51 @@ def get_matches_range(
 def index():
     # Il numero mostrato nelle intestazioni "Ult. N Casa / Trasf." arriva dal modulo condiviso
     return render_template("index.html", ultimi_incontri=ULTIMI_INCONTRI)
+
+
+@app.route("/3draws")
+def tredraws():
+    """Pagina 3Draws: partite in cui una squadra ha pareggiato le ultime 3 partite di fila."""
+    return render_template("tredraws.html", ultimi_incontri=ULTIMI_INCONTRI)
+
+
+@app.route("/api/3draws", methods=["POST"])
+@richiede_password
+def api_3draws():
+    """Incontri con una squadra a 3 pareggi consecutivi, letti con i requisiti del metodo."""
+    # Stesso lucchetto di /api/run: due estrazioni in parallelo si pestano i piedi
+    if not ESTRAZIONE_LOCK.acquire(blocking=False):
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Estrazione già in corso: attendi che termini quella avviata.",
+                }
+            ),
+            409,
+        )
+
+    try:
+        data = request.json or {}
+        start_dayzone = int(data.get("start_dayzone", data.get("dayzone", 0)))
+        end_dayzone = int(data.get("end_dayzone", start_dayzone))
+        timezone_offset = int(data.get("timezone_offset", 1))
+
+        df, scartati = get_matches_range(
+            start_dayzone=start_dayzone,
+            end_dayzone=end_dayzone,
+            timezone_offset=timezone_offset,
+            sourcer_id=1,
+        )
+
+        partite = df.to_dict(orient="records") if not df.empty else []
+        risultato = analizza_3draws(partite)
+        return jsonify({"success": True, "scartati": scartati, **risultato})
+    except Exception as errore:  # noqa: BLE001 - il messaggio va mostrato in pagina
+        print(f"[3DRAWS] errore: {errore}", flush=True)
+        return jsonify({"success": False, "error": str(errore)}), 500
+    finally:
+        ESTRAZIONE_LOCK.release()
 
 
 @app.route("/come-funziona")

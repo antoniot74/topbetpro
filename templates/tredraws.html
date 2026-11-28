@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3Draws — TOP BET PRO</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f8f9fa; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .navbar { background: linear-gradient(135deg, #1e3c72, #2a5298); }
+        .card { border: none; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border-radius: 10px; }
+        .nav-update {
+            color: #ffd764;
+            font-weight: 600;
+            letter-spacing: 0.3px;
+            background: none;
+            border: 0;
+            padding: 0;
+            font-size: 1rem;
+            text-decoration: none;
+        }
+        .nav-update:hover, .nav-update.attivo { color: #fff; text-decoration: none; }
+        .esito {
+            display: inline-block;
+            width: 20px;
+            text-align: center;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 18px;
+            border-radius: 4px;
+            margin-right: 2px;
+        }
+        .badge-v { background: #dcfce7; color: #166534; }
+        .badge-p { background: #fef3c7; color: #92400e; }
+        .badge-s { background: #dc2626; color: #fff; }
+        /* Nella 3Draws il pareggio è l'esito che conta: P pieno, gli altri spenti */
+        .badge-p.pieno { background: #f59e0b; color: #111; }
+        .serie { font-size: 18px; font-weight: 700; color: #b45309; font-variant-numeric: tabular-nums; }
+        .nota-piccola { font-size: 12px; color: #6b7280; }
+        .tabella-3draws td { vertical-align: middle; }
+        .riga-continua { border-top: 0 !important; }
+        .req {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 1px 6px;
+            border-radius: 4px;
+            border: 1px solid transparent;
+        }
+        .req-ok { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+        .req-no { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
+        .quota { font-variant-numeric: tabular-nums; }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar navbar-dark shadow-sm py-3 mb-4">
+        <div class="container-fluid px-4">
+            <div class="d-flex align-items-center gap-4">
+                <span class="navbar-brand mb-0 h1 fs-4"><i class="fas fa-futbol me-2"></i>TOP-BETTING PRO MANAGER</span>
+                <div class="d-flex align-items-center gap-3">
+                    <a href="{{ url_for('index') }}" class="nav-update">Home</a>
+                    <a href="{{ url_for('index') }}#update" class="nav-update">Update Date</a>
+                    <a href="{{ url_for('tredraws') }}" class="nav-update attivo">3Draws</a>
+                    <a href="{{ url_for('come_funziona') }}" class="nav-update">Come funziona</a>
+                </div>
+            </div>
+            <span class="text-white-50">Version 2026-2027</span>
+        </div>
+    </nav>
+
+    <div class="container-fluid px-4">
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card p-4">
+                    <h5 class="card-title mb-2 text-secondary">
+                        <i class="fas fa-equals me-2"></i>3Draws &mdash; squadre con 3 pareggi consecutivi
+                    </h5>
+                    <p class="text-muted mb-3">
+                        Mostra le partite della giornata in cui la squadra di casa o quella in
+                        trasferta ha pareggiato le ultime 3 partite di fila e, sull'incontro,
+                        applica i requisiti del metodo Apocalypse sui pareggi consecutivi:
+                        qualità dei pareggi, posizione in classifica e soglie di quota.
+                    </p>
+                    <form class="row g-3 align-items-end" onsubmit="return false;">
+                        <div class="col-md-3">
+                            <label for="timezone" class="form-label fw-bold">Timezone</label>
+                            <select id="timezone" class="form-select">
+                                <option value="1" selected>GMT +1</option>
+                                <option value="2">GMT +2</option>
+                                <option value="0">GMT 0</option>
+                                <option value="-1">GMT -1</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="datezone" class="form-label fw-bold">Giornata</label>
+                            <select id="datezone" class="form-select">
+                                <option value="-1">Ieri (-1)</option>
+                                <option value="0" selected>Oggi (0)</option>
+                                <option value="1">Domani (+1)</option>
+                                <option value="2">Dopodomani (+2)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-5">
+                            <button type="button" id="btnCerca" class="btn btn-primary w-100 py-2" onclick="avviaRicerca()">
+                                <i class="fas fa-magnifying-glass me-2"></i>Cerca gli incontri
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div id="loader" class="text-center py-5 d-none">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="text-muted mt-2 mb-0">Scaricamento delle partite e degli ultimi incontri...</p>
+            <p class="nota-piccola">La prima estrazione della giornata richiede qualche minuto: una richiesta per partita.</p>
+        </div>
+
+        <div id="riepilogo" class="row mb-3 d-none">
+            <div class="col-12">
+                <div class="card p-3 d-flex flex-row flex-wrap gap-3 align-items-center">
+                    <span class="badge bg-secondary fs-6" id="badgePartite">0 partite</span>
+                    <span class="badge bg-warning text-dark fs-6" id="badgeTrovati">0 incontri</span>
+                    <span class="badge bg-success fs-6" id="badgeCompleti">0 completi</span>
+                    <div class="form-check form-switch ms-auto mb-0">
+                        <input class="form-check-input" type="checkbox" id="soloCompleti" checked onchange="disegna()">
+                        <label class="form-check-label small" for="soloCompleti">Solo incontri con i requisiti completi</label>
+                    </div>
+                    <span class="nota-piccola w-100">
+                        <span class="esito badge-v">V</span> vittoria
+                        <span class="esito badge-p pieno">P</span> pareggio
+                        <span class="esito badge-s">S</span> sconfitta
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div id="risultato" class="mb-4"></div>
+
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card p-4">
+                    <h6 class="text-secondary mb-2"><i class="fas fa-circle-info me-2"></i>Requisiti del metodo su questi incontri</h6>
+                    <ul class="mb-0 small text-muted">
+                        <li><strong>Serie</strong>: la squadra deve avere almeno 3 pareggi consecutivi, contati dal più recente.</li>
+                        <li><strong>Qualità dei pareggi</strong>: i pareggi poveri (0-0, 1-1) indicano pochi gol e il metodo favorisce l'ospite (2); i pareggi ricchi (2-2, 3-3) lasciano aperto il pareggio e decidono 1 o 2 secondo la classifica.</li>
+                        <li><strong>Classifica</strong>: la posizione delle due squadre è il secondo filtro del metodo; accanto al segno trovi chi è meglio piazzato.</li>
+                        <li><strong>Quote</strong>: con l'1 ad almeno 4,00 scatta la variante «quote invertite» (copertura X e 2, mai l'1, lezione 3); con la squadra in serie in trasferta e il 2 fra 2,50 e 5,00 si gioca il 2 (lezione 7).</li>
+                        <li><strong>Segno</strong>: dopo 3 o più pareggi il metodo esclude il pareggio da solo e indica 1 o 2.</li>
+                        <li>Un incontro compare una volta per ogni squadra in serie: se lo sono entrambe, ci sono due righe. Il metodo non garantisce esiti: queste sono condizioni di selezione, non previsioni.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const escapeDiv = document.createElement('div');
+        function escapeHtml(testo) {
+            escapeDiv.textContent = (testo === undefined || testo === null) ? '' : String(testo);
+            return escapeDiv.innerHTML;
+        }
+
+        const CLASSI_ESITO = { V: 'badge-v', P: 'badge-p pieno', S: 'badge-s' };
+
+        function badgeEsito(esito) {
+            const classe = CLASSI_ESITO[esito] || 'badge-p';
+            return `<span class="esito ${classe}" title="${escapeHtml(esito)}">${escapeHtml(esito)}</span>`;
+        }
+
+        function forma(esiti) {
+            if (!esiti || !esiti.length) return '<span class="nota-piccola">forma non disponibile</span>';
+            return esiti.map(badgeEsito).join('');
+        }
+
+        function numero(valore) {
+            if (valore === null || valore === undefined) return null;
+            const n = Number(valore);
+            return Number.isFinite(n) ? n.toFixed(2).replace('.', ',') : null;
+        }
+
+        function rigaPareggio(pareggio) {
+            const pezzi = [
+                escapeHtml(pareggio.data),
+                pareggio.avversario ? escapeHtml(pareggio.avversario) : '',
+                pareggio.risultato ? `<strong>${escapeHtml(pareggio.risultato)}</strong>` : '',
+                pareggio.dove ? `<span class="nota-piccola">${escapeHtml(pareggio.dove)}</span>` : ''
+            ].filter(Boolean);
+            return pezzi.join(' · ');
+        }
+
+        function badgeRequisito(nome, ok) {
+            const classe = ok ? 'req-ok' : 'req-no';
+            const segno = ok ? '✓' : '✗';
+            return `<span class="req ${classe}" title="${ok ? 'requisito rispettato' : 'requisito non verificabile'}">${nome} ${segno}</span>`;
+        }
+
+        function cellaMetodo(lato, quote) {
+            const req = lato.requisiti || {};
+            const badge = [
+                badgeRequisito('serie', req.serie),
+                badgeRequisito('qualità', req.qualita),
+                badgeRequisito('classifica', req.classifica),
+                badgeRequisito('quote', req.quote)
+            ].join(' ');
+
+            const q = [
+                `1 ${numero(quote.uno) || '—'}`,
+                `X ${numero(quote.ics) || '—'}`,
+                `2 ${numero(quote.due) || '—'}`
+            ].join(' · ');
+
+            const migliore = lato.migliore
+                ? `<div class="nota-piccola">Meglio in classifica: ${escapeHtml(lato.migliore)}</div>`
+                : '';
+            const variante = lato.variante
+                ? `<div class="nota-piccola text-warning-emphasis">${escapeHtml(lato.variante.etichetta)}</div>`
+                : '';
+
+            return `<div class="d-flex flex-wrap gap-1 mb-1">${badge}</div>
+                <div class="nota-piccola">Qualità: ${escapeHtml(lato.qualita ? lato.qualita.etichetta : '')}</div>
+                <div class="nota-piccola quota">Quote: ${q}</div>
+                <div><strong>Segno: ${escapeHtml(lato.segno)}</strong>
+                    <span class="nota-piccola">${escapeHtml(lato.nota_segno || '')}</span></div>
+                ${migliore}${variante}`;
+        }
+
+        function rigaIncontro(incontro, indice) {
+            const lato = indice === 0 ? incontro.lati[0] : incontro.lati[indice];
+            const prima = indice === 0;
+            const posizione = lato.posizione ? `<span class="nota-piccola"> · ${lato.posizione}° posto</span>` : '';
+            const classeRiga = prima ? '' : ' class="riga-continua"';
+            const dettagli = (lato.pareggi || []).map(p => `<div>${rigaPareggio(p)}</div>`).join('');
+            const extra = lato.tutti_pareggi
+                ? `<div class="nota-piccola">tutte le ultime ${lato.forma.length} partite pareggiate</div>`
+                : '';
+
+            return `<tr${classeRiga}>
+                <td class="text-nowrap">${prima ? `<span class="badge bg-light text-dark border">${escapeHtml(incontro.ora)}</span>` : ''}</td>
+                <td>${prima
+                    ? `<div class="fw-semibold">${escapeHtml(incontro.incontro)}</div>
+                       <div class="nota-piccola">${escapeHtml(incontro.campionato)}</div>`
+                    : '<span class="nota-piccola">&laquo; stesso incontro</span>'}</td>
+                <td class="text-nowrap">
+                    <span class="badge bg-dark">${escapeHtml(lato.ruolo)}</span>
+                    <span class="ms-1">${escapeHtml(lato.squadra)}</span>${posizione}
+                    <div class="nota-piccola">${escapeHtml(lato.dove || '')}</div>
+                </td>
+                <td class="text-center text-nowrap">
+                    <span class="serie">${lato.serie}</span>
+                    <div class="nota-piccola">pareggi di fila</div>
+                </td>
+                <td class="text-nowrap">${forma(lato.forma)}</td>
+                <td class="nota-piccola">${dettagli}${extra}</td>
+                <td class="nota-piccola">${cellaMetodo(lato, incontro.quote)}</td>
+            </tr>`;
+        }
+
+        function tabella(incontri) {
+            if (!incontri.length) {
+                return `<div class="alert alert-secondary mb-0">
+                    <i class="fas fa-circle-info me-2"></i>Nessun incontro rispetta tutti i requisiti: disattiva
+                    «Solo incontri con i requisiti completi» per vedere anche quelli con quote o dettagli mancanti.
+                </div>`;
+            }
+            const corpo = incontri.map(incontro => incontro.lati.map((_, i) => rigaIncontro(incontro, i)).join('')).join('');
+            return `<div class="card p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover tabella-3draws mb-0 align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width:70px;">Ora</th>
+                                <th>Incontro</th>
+                                <th style="width:220px;">Squadra in serie</th>
+                                <th class="text-center" style="width:85px;">Serie</th>
+                                <th style="width:145px;">Ultimi 6</th>
+                                <th style="width:270px;">I pareggi</th>
+                                <th style="width:330px;">Requisiti metodo</th>
+                            </tr>
+                        </thead>
+                        <tbody>${corpo}</tbody>
+                    </table>
+                </div>
+            </div>`;
+        }
+
+        let datiCorrenti = null;
+
+        function disegna() {
+            if (!datiCorrenti) return;
+            const soloCompleti = document.getElementById('soloCompleti').checked;
+            const incontri = soloCompleti
+                ? datiCorrenti.incontri.filter(i => i.completo)
+                : datiCorrenti.incontri;
+            document.getElementById('risultato').innerHTML = tabella(incontri);
+        }
+
+        async function avviaRicerca() {
+            const timezone = document.getElementById('timezone').value;
+            const datezone = parseInt(document.getElementById('datezone').value, 10);
+            const loader = document.getElementById('loader');
+            const btn = document.getElementById('btnCerca');
+            const contenitore = document.getElementById('risultato');
+
+            loader.classList.remove('d-none');
+            btn.disabled = true;
+            contenitore.innerHTML = '';
+            document.getElementById('riepilogo').classList.add('d-none');
+
+            try {
+                const risposta = await fetch('/api/3draws', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        start_dayzone: datezone,
+                        end_dayzone: datezone,
+                        timezone_offset: parseInt(timezone, 10)
+                    })
+                });
+                const dati = await risposta.json();
+
+                if (risposta.status === 409 || !dati.success) {
+                    contenitore.innerHTML = `<div class="alert alert-warning">${escapeHtml(dati.error || 'Ricerca non disponibile.')}</div>`;
+                    return;
+                }
+
+                document.getElementById('badgePartite').innerText =
+                    `${dati.partite} partite · ${dati.con_forma} con la forma`;
+                document.getElementById('badgeTrovati').innerText =
+                    `${dati.totale} ${dati.totale === 1 ? 'incontro' : 'incontri'} con ${dati.minimo}+ pareggi di fila`;
+                document.getElementById('badgeCompleti').innerText =
+                    `${dati.completi} ${dati.completi === 1 ? 'completo' : 'completi'}`;
+                document.getElementById('riepilogo').classList.remove('d-none');
+
+                if (!dati.totale) {
+                    contenitore.innerHTML = `<div class="alert alert-secondary mb-0">
+                        <i class="fas fa-circle-check me-2"></i>Nessuna squadra della giornata arriva da ${dati.minimo} pareggi consecutivi.
+                    </div>`;
+                    return;
+                }
+
+                datiCorrenti = dati;
+                disegna();
+            } catch (errore) {
+                contenitore.innerHTML = `<div class="alert alert-danger">Errore: ${escapeHtml(errore.message)}</div>`;
+            } finally {
+                loader.classList.add('d-none');
+                btn.disabled = false;
+            }
+        }
+
+        // Aprendo /3draws?giornata=0 dal menu, la ricerca parte da sola
+        const parametri = new URLSearchParams(window.location.search);
+        if (parametri.has('giornata')) {
+            document.getElementById('datezone').value = parametri.get('giornata');
+            avviaRicerca();
+        }
+    </script>
+</body>
+</html>
