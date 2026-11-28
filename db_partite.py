@@ -20,6 +20,7 @@ Senza DATABASE_URL il salvataggio è spento: il programma funziona esattamente
 come prima e non prova nemmeno a connettersi.
 """
 
+import json
 import os
 import sys
 from datetime import date, datetime
@@ -256,6 +257,9 @@ def assicura_schema(conn, anni=None):
         for anno in sorted(anni):
             cur.execute(ddl_partizione(anno))
         cur.execute(DDL_INDICE)
+        # L'archivio giornaliero vive nella stessa connessione, quindi lo schema
+        # completo comprende anche la sua tabella
+        cur.execute(DDL_ARCHIVIO)
     conn.commit()
 
 
@@ -307,6 +311,120 @@ def salva_partite(partite, url=None):
         return None
 
 
+# ─── Archivio giornaliero ────────────────────────────────────────────────────
+# L'archivio è il JSON con partite e cronologia già calcolata: costoso da
+# costruire (una richiesta per partita), quindi oltre al file in output/ viene
+# salvato anche qui. Su un host con disco effimero il file sparisce al riavvio
+# o dopo lo sleep dell'istanza, mentre il database resta: al risveglio l'app
+# rilegge l'archivio invece di rifare tutti gli storici.
+
+NOME_TABELLA_ARCHIVIO = "archivio"
+
+DDL_ARCHIVIO = f"""
+CREATE TABLE IF NOT EXISTS {NOME_TABELLA_ARCHIVIO} (
+    -- La chiave è il nome del file (intervallo di date + etichetta app/cli):
+    -- così archivio su disco e archivio nel database restano intercambiabili
+    chiave          text        PRIMARY KEY,
+    versione        integer,
+    creato          text,
+    timezone_offset integer,
+    sourcer_id      integer,
+    payload         jsonb       NOT NULL,
+    aggiornato      timestamptz NOT NULL DEFAULT now()
+);
+"""
+
+UPSERT_ARCHIVIO = (
+    f"INSERT INTO {NOME_TABELLA_ARCHIVIO} "
+    "(chiave, versione, creato, timezone_offset, sourcer_id, payload, aggiornato) "
+    "VALUES (%s, %s, %s, %s, %s, %s::jsonb, now()) "
+    "ON CONFLICT (chiave) DO UPDATE SET "
+    "versione = EXCLUDED.versione, creato = EXCLUDED.creato, "
+    "timezone_offset = EXCLUDED.timezone_offset, sourcer_id = EXCLUDED.sourcer_id, "
+    "payload = EXCLUDED.payload, aggiornato = now()"
+)
+
+
+def salva_archivio(chiave, dati, url=None) -> int:
+    """
+    Salva (o aggiorna) l'archivio identificato dal nome del file.
+
+    Le eccezioni risalgono al chiamante: la versione tollerante usata dal
+    programma è archivio_salvato. Restituisce 1 se la riga è stata scritta.
+    """
+    url = (url or url_database()).strip()
+    if not url or not chiave:
+        return 0
+
+    # Import locale: chi non usa il database non paga il costo del driver
+    import psycopg
+
+    parametri = (
+        chiave,
+        dati.get("versione"),
+        str(dati.get("creato", "")),
+        dati.get("timezone_offset"),
+        dati.get("sourcer_id"),
+        json.dumps(dati, ensure_ascii=False),
+    )
+    with psycopg.connect(url, connect_timeout=10) as conn:
+        with conn.cursor() as cur:
+            cur.execute(DDL_ARCHIVIO)
+            cur.execute(UPSERT_ARCHIVIO, parametri)
+            # Gli archivi sono per giorno: quelli vecchi non servono più (la
+            # validità è lo stesso giorno) e senza pulizia la tabella cresce
+            # di un record al giorno per sempre.
+            cur.execute(f"DELETE FROM {NOME_TABELLA_ARCHIVIO} WHERE aggiornato < now() - interval '7 days'")
+        conn.commit()
+    return 1
+
+
+def archivio_salvato(chiave, dati, url=None):
+    """
+    Salva l'archivio senza mai bloccare l'estrazione.
+
+    Se il database non risponde l'errore va nei log e il file locale resta
+    l'unica copia, esattamente come prima.
+    """
+    if not (url or url_database()).strip() or not chiave:
+        return None
+    try:
+        return salva_archivio(chiave, dati, url)
+    except Exception as errore:  # noqa: BLE001 - il DB non deve fermare l'estrazione
+        print(f"[DB] archivio non salvato: {errore}", file=sys.stderr, flush=True)
+        return None
+
+
+def archivio_dal_database(chiave, url=None):
+    """
+    Rilegge l'archivio dal database, oppure None se non c'è o il DB non risponde.
+
+    Il payload viene restituito così com'era stato salvato: la validità
+    (versione, fuso, giorno) la controlla chi chiama.
+    """
+    url = (url or url_database()).strip()
+    if not url or not chiave:
+        return None
+
+    try:
+        import psycopg
+
+        with psycopg.connect(url, connect_timeout=10) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    f"SELECT payload FROM {NOME_TABELLA_ARCHIVIO} WHERE chiave = %s",
+                    (chiave,),
+                )
+                riga = cur.fetchone()
+    except Exception as errore:  # noqa: BLE001 - senza DB si estrae come prima
+        print(f"[DB] archivio non rileggibile: {errore}", file=sys.stderr, flush=True)
+        return None
+
+    if not riga or riga[0] is None:
+        return None
+    return riga[0] if isinstance(riga[0], dict) else json.loads(riga[0])
+
+
 def riepilogo(conn):
     """(righe totali, data minima, data massima, elenco partizioni) della tabella."""
     with conn.cursor() as cur:
@@ -340,11 +458,15 @@ def main(argv=None):
     with psycopg.connect(url, connect_timeout=10) as conn:
         assicura_schema(conn)
         totale, minima, massima, partizioni = riepilogo(conn)
+        with conn.cursor() as cur:
+            cur.execute(f"SELECT count(*) FROM {NOME_TABELLA_ARCHIVIO}")
+            archivi = cur.fetchone()[0]
 
     print(f"Tabella {NOME_TABELLA} pronta (partizionata per anno).")
     for nome, limite in partizioni:
         print(f"  {nome}: {limite}")
     print(f"Righe: {totale} (dal {minima} al {massima})")
+    print(f"Archivi giornalieri salvati: {archivi}")
     if "--svuota" in argomenti:
         print("Opzione --svuota non prevista: lo schema resta invariato.")
     return 0

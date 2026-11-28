@@ -27,7 +27,7 @@ import requests
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
-from db_partite import salva_partite
+from db_partite import archivio_dal_database, archivio_salvato, salva_partite
 
 # ─── Cartelle del progetto ───────────────────────────────────────────────────
 
@@ -668,22 +668,17 @@ def percorso_archivio(start_dayzone, end_dayzone, etichetta="app") -> Path:
     )
 
 
-def carica_archivio(percorso, timezone_offset, sourcer_id):
+def _archivio_valido(dati, timezone_offset, sourcer_id):
     """
-    Restituisce (partite, istante_di_creazione) dell'archivio, oppure (None, None)
-    se il file manca, è illeggibile, è di un'altra versione, è stato costruito
-    con un altro fuso o sorgente, oppure non è di oggi.
+    Restituisce il dizionario dell'archivio se è utilizzabile, altrimenti None.
 
-    La scadenza è il cambio di data: la cronologia di una squadra invecchia con
-    il passare dei giorni, quindi l'archivio di ieri non si riusa.
+    Un archivio vale se è della versione corrente, se è stato creato oggi (la
+    cronologia di una squadra invecchia con i giorni) e se è stato costruito con
+    lo stesso fuso orario e la stessa sorgente: altrimenti le date delle partite
+    non corrispondono a quelle richieste.
     """
-    if not percorso.exists():
-        return None, None
-
-    try:
-        dati = json.loads(percorso.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None, None
+    if not isinstance(dati, dict):
+        return None
 
     creato = str(dati.get("creato", ""))
     if (
@@ -692,9 +687,53 @@ def carica_archivio(percorso, timezone_offset, sourcer_id):
         or dati.get("timezone_offset") != timezone_offset
         or dati.get("sourcer_id") != sourcer_id
     ):
+        return None
+
+    return dati
+
+
+def carica_archivio(percorso, timezone_offset, sourcer_id):
+    """
+    Restituisce (partite, istante_di_creazione) dell'archivio, oppure (None, None)
+    se manca, è illeggibile, è di un'altra versione, è stato costruito con un
+    altro fuso o sorgente, oppure non è di oggi.
+
+    Il file locale è la prima scelta. Se non c'è o non è utilizzabile si prova
+    il database, dove lo stesso archivio viene salvato a ogni scrittura: sui
+    server con disco effimero il file sparisce a ogni riavvio o dopo lo sleep, e
+    senza questa copia l'app dovrebbe rifare una richiesta per partita. Quando
+    arriva dal database, l'archivio viene riscritto anche in locale, così i
+    richiami successivi non tornano a interrogare il DB.
+    """
+    dati = None
+    if percorso.exists():
+        try:
+            dati = json.loads(percorso.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            dati = None
+
+    dati = _archivio_valido(dati, timezone_offset, sourcer_id)
+    if dati is not None:
+        return dati.get("partite", []), str(dati.get("creato", ""))
+
+    # Il file non c'è (o non va bene): provo la copia nel database
+    dati = _archivio_valido(
+        archivio_dal_database(percorso.name), timezone_offset, sourcer_id
+    )
+    if dati is None:
         return None, None
 
-    return dati.get("partite", []), creato
+    print(f"[ARCHIVIO] riletto dal database: {percorso.name}", flush=True)
+    try:
+        percorso.parent.mkdir(parents=True, exist_ok=True)
+        percorso.write_text(
+            json.dumps(dati, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+    except OSError:
+        # Il file resta assente: non è un problema, il DB è ancora la copia buona
+        pass
+
+    return dati.get("partite", []), str(dati.get("creato", ""))
 
 
 def scrivi_archivio(percorso, partite, creato, timezone_offset, sourcer_id):
@@ -717,6 +756,10 @@ def scrivi_archivio(percorso, partite, creato, timezone_offset, sourcer_id):
     # viene ricostruito ogni giorno, il database conserva lo storico. Il
     # salvataggio non blocca mai l'estrazione (errori solo nei log).
     salva_partite(partite)
+
+    # Lo stesso archivio va anche nel database: su un host con disco effimero il
+    # file sparisce al riavvio e questa copia evita di ricalcolare gli storici.
+    archivio_salvato(percorso.name, dati)
 
 
 def unisci_feed(archivio, feed):

@@ -105,6 +105,9 @@ riga tramite il `MatchID`.
   all'archivio.
 - `app` e `cli` hanno archivi separati: l'app contiene solo i campionati della
   whitelist, lo script tutti.
+- Se il file non c'è (riavvio del server, disco effimero, istanza che si è spenta) lo
+  stesso archivio viene riletto dal database e riscritto in `output/`: la tabella si
+  ricompone subito, senza rifare una richiesta di storico per partita.
 
 Il task del mattino si può lanciare con l'EXE in modalità silenziosa (stesso lavoro,
 senza aprire il browser):
@@ -127,6 +130,17 @@ viene ricostruito.
 - Il salvataggio è agganciato a `scrivi_archivio`, quindi vale sia per l'app sia per lo
   script/EXE, e non blocca mai l'estrazione: se il database non risponde l'errore va nei
   log e JSON/Excel/HTML vengono prodotti lo stesso.
+- Accanto alle righe, `scrivi_archivio` salva lo **stesso JSON dell'archivio** nella
+  tabella `archivio`: chiave = nome del file (`archivio_partite_<intervallo>_<etichetta>`),
+  `payload` di tipo `jsonb` con partite, cronologia, badge e quote. È la copia che
+  sopravvive al disco effimero dell'hosting: sui server dove il file sparisce a ogni
+  riavvio o dopo lo sleep, altrimenti gli storici andrebbero ricalcolati da Flashscore.
+- In lettura l'ordine è **file locale → database**: l'archivio ripreso dal database
+  viene riscritto in `output/`, così i richiami successivi non interrogano più il DB.
+  Un archivio di un altro giorno, di un'altra versione, di un altro fuso o sorgente
+  viene ignorato (stesse regole del file).
+- Le righe di `archivio` più vecchie di 7 giorni vengono cancellate a ogni salvataggio:
+  la validità è il giorno, quindi non servono e la tabella non cresce all'infinito.
 - Senza `DATABASE_URL` il salvataggio è spento: nessuna connessione, comportamento
   identico a prima.
 - Le quote sono nello storico: `quota_1`, `quota_x`, `quota_2` (attuali) e `apertura_1`,
