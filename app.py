@@ -1,3 +1,4 @@
+
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from functools import wraps
 from pathlib import Path
@@ -119,6 +120,7 @@ ALLOWED_LEAGUES = {
     "FRANCE": ["Ligue 1", "Ligue 2", "Ligue 3"],
     "NETHERLANDS": ["Eredivisie", "Eerste Divisie", "Tweede Divisie"],
     "PORTUGAL": ["Liga Portugal", "Liga Portugal 2"],
+    "TURKEY": ["Super Lig", "1. Lig"],
 }
 
 ALLOWED_SET = {
